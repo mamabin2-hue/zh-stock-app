@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>家庭看盤</title><link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="家庭看盤">
+<meta name="theme-color" content="#0a1628">
+<style>body{margin:0;background:#0a1628;color:#eef2f7;font-family:-apple-system,"PingFang TC",sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.card{width:min(92vw,420px);background:#101f38;border:1px solid #23395e;border-radius:20px;padding:32px 24px;text-align:center}
+h1{color:#c9a84c;font-size:28px;margin:0 0 8px}.sub{color:#9fb0c3;line-height:1.7}
+button{width:100%;padding:16px;border:0;border-radius:14px;background:#c9a84c;color:#0a1628;font-size:18px;font-weight:700;margin-top:20px}
+.note{color:#9fb0c3;font-size:14px;line-height:1.7;margin-top:16px}</style></head>
+<body><div class="card"><h1>家庭看盤</h1><p class="sub">家人專用・邀請制登入<br>持股資料登入後才會顯示</p>
+<button onclick="alert('登入功能設定中，明日上午完成後即可刷臉登入。')">Face ID／指紋登入</button>
+<p class="note">第一次使用：Safari 下方「分享」→「加入主畫面」，桌面即出現圖示。</p></div>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
+</body></html>
