@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>家庭看盤</title>
+<title>籌碼燈塔</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="家庭看盤">
+<meta name="apple-mobile-web-app-title" content="籌碼燈塔">
 <meta name="theme-color" content="#081629">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -87,7 +87,7 @@ footer{color:#7d90ad;font-size:12px;margin-top:20px;line-height:1.8}
 <section id="loginView" class="login">
   <div class="logincard">
     <div class="eyebrow">FAMILY STOCK DASHBOARD</div>
-    <h1>家庭看盤</h1>
+    <h1>籌碼燈塔</h1>
     <p class="sub">家人專用・邀請制登入<br>持股資料登入後才會顯示，每人只看自己的資料</p>
     <button class="goldbtn" id="passkeyBtn">Face ID／指紋登入</button>
     <div id="emailBox" style="display:none">
@@ -105,7 +105,7 @@ footer{color:#7d90ad;font-size:12px;margin-top:20px;line-height:1.8}
 <!-- 主畫面 -->
 <div id="appView" style="display:none">
 <nav class="side" id="sideNav">
-  <div class="brand">家庭看盤</div>
+  <div class="brand">籌碼燈塔</div>
 </nav>
 <div class="wrap">
   <header class="top">
@@ -194,7 +194,7 @@ const fmt2 = n => (n==null||isNaN(n)) ? "—" : Number(n).toLocaleString("zh-TW"
 const cls = n => n>0 ? "up" : n<0 ? "down" : "";
 const sign = n => (n>0?"+":"") + fmt(n);
 
-let state = { user:null, demo:false, holdings:[], signals:{}, snapshots:{}, quotes:{}, taiex:[], sort:"score", page:"overview" };
+let state = { user:null, demo:false, holdings:[], signals:{}, potential:[], snapshots:{}, quotes:{}, taiex:[], sort:"score", page:"overview" };
 
 /* 示範資料（僅介面預覽用，非任何人的持股） */
 const DEMO = {
@@ -229,7 +229,7 @@ const BOTTOM = [["overview","總覽","◉"],["holdings","持股","▦"],["market
 function buildNav(){
   $("bottomNav").innerHTML = BOTTOM.map(([k,n,i]) =>
     `<button data-nav="${k}"><span class="ic">${i}</span>${n}</button>`).join("");
-  $("sideNav").innerHTML = `<div class="brand">家庭看盤</div>` + PAGES.map(([k,n,i]) =>
+  $("sideNav").innerHTML = `<div class="brand">籌碼燈塔</div>` + PAGES.map(([k,n,i]) =>
     `<button data-nav="${k}">${i}　${n}</button>`).join("") +
     `<button data-nav="logout" style="margin-top:auto">登出</button>`;
   $("moreSheet").innerHTML = [["stock","個股查看"],["us","美股"],["fund","基金與信託"],["logout","登出"]]
@@ -316,7 +316,8 @@ async function loadData(){
   ]);
   if(h.error) console.warn(h.error);
   state.holdings = h.data || [];
-  (s.data||[]).forEach(r=>{ if(!state.signals[r.stock_code]) state.signals[r.stock_code]=r; });
+  state.potential=(s.data||[]).filter(r=>r.evidence&&r.evidence.potential);
+  (s.data||[]).forEach(r=>{ if(!(r.evidence&&r.evidence.potential) && !state.signals[r.stock_code]) state.signals[r.stock_code]=r; });
   (m.data||[]).forEach(r=>{
     if(r.stock_code==="TAIEX"){ state.taiex.push(r); }
     else if(!state.snapshots[r.stock_code]) state.snapshots[r.stock_code]=r;
@@ -326,7 +327,7 @@ async function loadData(){
 
 /* ===== 持股計算 ===== */
 function rows(){
-  return state.holdings.map(h=>{
+  return state.holdings.filter(h=>!h.market||h.market==="TW").map(h=>{
     const sig=state.signals[h.stock_code]||{};
     const ev=sig.evidence||{};
     const snap=state.snapshots[h.stock_code]||{};
@@ -363,7 +364,7 @@ function renderOverview(){
   const strong=r.filter(x=>(x.sig.long_light||"").includes("偏強")).length;
   const buy=r.filter(x=>lightText(x.sig.chip_light)==="法人偏買").length;
   $("overviewRead").innerHTML = r.length ?
-    `大盤水位「${lvl.label}」：${lvl.desc}<br>持股 ${r.length} 檔，短期偏弱 ${weak} 檔、長期基本面偏強 ${strong} 檔、法人偏買 ${buy} 檔。` +
+    `大盤水位「${lvl.label}」：${lvl.desc}<br>台股持股 ${r.length} 檔，短期偏弱 ${weak} 檔、長期基本面偏強 ${strong} 檔、法人偏買 ${buy} 檔。` +
     (cost?`<br>未實現損益 ${sign(pnl)} 元（成本 ${fmt(cost)} 元，報酬 ${cost?(pnl/cost*100).toFixed(1):"—"}%）。`:"") :
     "尚無持股資料。匯入持股後，這裡會顯示市值、損益與判讀。";
   const alerts=r.filter(x=>lightText(x.sig.chip_light)==="法人偏賣" && (x.pnlPct??0)<-15)
@@ -513,7 +514,7 @@ function drawTaiex(){
 
 /* ===== 潛力股／美股／基金（資料登入後自資料庫讀取） ===== */
 function renderPotential(){
-  const items=Object.values(state.signals).filter(s=>s.evidence&&s.evidence.potential);
+  const items=(state.potential&&state.potential.length)?state.potential:Object.values(state.signals).filter(s=>s.evidence&&s.evidence.potential);
   $("potentialList").innerHTML=items.length?items.map(s=>
     `<div class="card"><b>${s.stock_code}</b> ${pill(s.chip_light)} ${pill(s.short_light)} ${pill(s.long_light)}
      <div class="sub" style="margin-top:8px">${s.evidence.reason||""}（資料日 ${s.trade_date}）</div></div>`).join("")
