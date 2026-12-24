@@ -1,3 +1,4 @@
 src/worker.js
 node_modules/
 .wrangler/
+public/data/
