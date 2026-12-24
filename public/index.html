@@ -116,6 +116,25 @@ nav svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.5;st
 nav button.on{color:var(--accent);font-weight:700}
 nav.side{display:none}
 .toast{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;background:#183633;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 8px 24px #0004;display:none}
+/* v21 分頁與圖表 */
+.segbar{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:35;display:flex;gap:3px;background:var(--bg);padding:6px 0 8px;margin:-4px 0 6px}
+.segbar button{flex:1;font-size:14px;font-weight:650;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:7px 0;min-height:38px}
+.segbar button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.page [data-seg].segoff{display:none!important}
+#dTabs{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:35;box-shadow:0 4px 8px -6px #0003}
+svg.viz{width:100%;max-width:560px;height:auto;display:block;margin:0 auto;font-family:inherit}
+.donut{display:grid;grid-template-columns:minmax(110px,150px) 1fr;gap:12px;align-items:center}
+.donutleg .lg{display:grid;grid-template-columns:12px 1fr auto;gap:2px 7px;align-items:center;font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}
+.donutleg .lg[data-hf]{cursor:pointer}.donutleg .lg i{width:11px;height:11px;border-radius:3px}.donutleg .lg small{grid-column:2/-1;font-size:11px;color:var(--muted)}
+@media(max-width:767px){.donutleg .lg small{display:none}.donutleg .lg{padding:4px 0}}
+.vizfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;font-size:12.5px;color:var(--ink);margin-top:8px;line-height:1.6}
+.vizfoot b{font-weight:600}.vizfoot span{color:var(--muted);font-size:11.5px}
+.vlegend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--muted);margin-top:4px}.vlegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.minicards{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:6px 0}
+.mtoggle{display:flex;justify-content:flex-end;gap:4px;margin:-2px 0 6px}.mtoggle button{font-size:12.5px;min-width:52px;min-height:32px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:8px;font-weight:650}.mtoggle button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.minicards b.up{color:var(--up)}.minicards b.down{color:var(--down)}
+.minicards.four{grid-template-columns:1fr 1fr}.minicards.four b{font-size:15px}
+.minicards div{background:var(--sub);border-radius:10px;padding:9px 10px;font-size:12px;color:var(--muted)}.minicards b{display:block;font-size:17px;color:var(--ink);margin-top:2px}
 /* v21 */
 .legend{font-size:12px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin:0 0 10px;line-height:1.7}
 .legend .chip{margin-right:2px}
@@ -204,41 +223,57 @@ ul.exp{margin:4px 0 6px;padding-left:18px;font-size:13.5px;line-height:1.75}
   <div id="demoNotice" class="note full" style="display:none;background:#fef3c7;color:#92400e;border-radius:10px;padding:8px 10px">目前為介面預覽：持股為示範資料（名稱標「示範」），報價、20 日收盤、三大法人為官方即時資料。</div>
 
   <section class="page" id="page-overview">
-    <div class="legend full">燈號：<span class="chip r">偏多</span>紅、<span class="chip y">中性</span>黃、<span class="chip g">偏空</span>綠、<span class="chip n">資料不足</span>灰。每檔有「籌碼」「趨勢」兩個燈，先看兩者皆偏空（雙綠）的持股；點燈號可看判斷依據。</div>
-    <section class="section full"><div class="sect-head"><strong>今日待留意</strong><span class="sortlab" id="ovDate">—</span></div>
+    <div class="segbar full" data-segbar="overview"></div>
+    <section class="section" data-seg="focus"><div class="sect-head"><strong>今日待留意</strong><span class="sortlab" id="ovDate">—</span></div>
       <div class="card" id="alertBox"></div></section>
-    <section class="section"><div class="sect-head"><strong>資產摘要</strong><span class="sortlab">金額預設隱藏</span></div>
+    <section class="section" data-seg="focus"><div class="sect-head"><strong>持股健康度</strong><span class="sortlab">點色塊篩選</span></div>
+      <div class="card" id="healthBox"></div></section>
+    <section class="section" data-seg="asset"><div class="sect-head"><strong>損益概況</strong><span class="sortlab">金額預設隱藏</span></div>
       <div class="card overview" id="assetBox"></div></section>
-    <section class="section"><div class="sect-head"><strong>持股健康度</strong><span class="sortlab">點選查看</span></div>
-      <div class="card health" id="healthBox"></div></section>
-    <section class="section"><div class="sect-head"><strong>大盤</strong><span class="sortlab" id="mktLevel">—</span></div>
+    <section class="section" data-seg="asset"><div class="sect-head"><strong>資產配置</strong><span class="sortlab">台幣換算</span></div>
+      <div class="card" id="allocViz"></div></section>
+    <section class="section full" data-seg="asset"><div class="sect-head"><strong>各檔損益</strong><span class="sortlab">點長條看個股</span></div>
+      <div class="card" id="pnlVizOv"></div></section>
+    <section class="section" data-seg="market"><div class="sect-head"><strong>大盤</strong><span class="sortlab" id="mktLevel">—</span></div>
       <div class="card overview" id="ovBox"></div>
       <div class="card" style="margin-top:8px"><canvas class="chart" id="taiexChart"></canvas><div class="subline" id="marketRead">—</div></div></section>
-    <section class="section"><div class="card report" id="reportCard"></div></section>
-    <div class="note full">金額預設隱藏，點右上眼睛驗證後顯示，1 分鐘或離開畫面自動隱藏。</div>
+    <section class="section" data-seg="market"><div class="sect-head"><strong>全市場三大法人</strong><span class="sortlab">當日買超／賣超前 6 名</span></div>
+      <div class="card" id="rankVizOv"></div></section>
+    <section class="section full" data-seg="report"><div class="card report" id="reportCard"></div></section>
+    <div class="note full" data-seg="report asset">金額預設隱藏，點右上眼睛驗證後顯示，1 分鐘或離開畫面自動隱藏。損益圖預設呈現百分比，切換「金額」須先驗證身分。</div>
   </section>
 
   <section class="page" id="page-holdings">
-    <section class="section full"><div class="sect-head"><strong>成本與損益</strong><span class="sortlab">金額預設隱藏</span></div>
+    <div class="segbar full" data-segbar="holdings"></div>
+    <section class="section full" data-seg="pnl"><div class="sect-head"><strong>各檔損益</strong><span class="sortlab">虛線＝停損／停利</span></div>
+      <div class="card" id="pnlViz"></div></section>
+    <section class="section" data-seg="pnl"><div class="sect-head"><strong>成本與損益</strong><span class="sortlab">金額預設隱藏</span></div>
       <div class="card overview" id="hSummary"></div></section>
-    <section class="section full"><div class="sect-head"><strong>完整持股清單</strong><span class="sortlab" id="holdingsSortLabel">—</span></div>
+    <section class="section" data-seg="pnl"><div class="sect-head"><strong>持股佔比</strong><span class="sortlab">依市值</span></div>
+      <div class="card" id="shareViz"></div></section>
+    <section class="section full" data-seg="alert"><div class="sect-head"><strong>觸發條件</strong><span class="sortlab" id="hAlertDate">—</span></div>
+      <div class="card" id="hAlerts"></div></section>
+    <section class="section full" data-seg="list"><div class="sect-head"><strong>完整持股清單</strong><span class="sortlab" id="holdingsSortLabel">—</span></div>
       <div class="pills" id="hFilters"></div><div class="sortbtns" id="hSortBtns"></div>
       <div class="card"><div class="grouphead">台股 <span id="twSub">—</span></div>
         <div class="tablehead h4" id="twHead"></div><div id="twRows"></div></div></section>
-    <section class="section"><div class="card"><div class="grouphead">美股 <span id="usSub">—</span></div><div id="usRows"></div></div></section>
-    <section class="section"><div class="card"><div class="grouphead">基金與信託 <span id="fundSub">—</span></div><div id="fundRows"></div></div></section>
-    <div class="note full">排序可選損益%、漲跌%、佔比、市值，再點一次反向，排序會記住。損益%＝（現價－成本）÷ 成本；距停損／停利以百分點表示。點任一列看成本分析與籌碼；點燈號看判斷依據。美股為延遲價、基金標淨值日。</div>
+    <section class="section" data-seg="list"><div class="card"><div class="grouphead">美股 <span id="usSub">—</span></div><div id="usRows"></div></div></section>
+    <section class="section" data-seg="list"><div class="card"><div class="grouphead">基金與信託 <span id="fundSub">—</span></div><div id="fundRows"></div></div></section>
+    <div class="note full" data-seg="list">排序可選損益%、漲跌%、佔比、市值，再點一次反向，排序會記住。損益%＝（現價－成本）÷ 成本；距停損／停利以百分點表示。點任一列看成本分析與籌碼；點燈號看判斷依據。美股為延遲價、基金標淨值日。</div>
   </section>
 
   <section class="page" id="page-chips">
-    <div class="full">
-      <div class="switch" id="chipSide"><button data-v="buy">法人買超</button><button data-v="sell">法人賣超</button><button data-v="all">全部</button></div>
-      <div class="pills" id="chipPills"><button data-p="d1">當日</button><button data-p="d5">近 5 日</button><button data-p="d20">近 20 日</button><span class="gap"></span><button data-w="all">三大法人</button><button data-w="f">外資</button><button data-w="t">投信</button><span class="gap"></span><button data-s="mine">我的持股</button><button data-s="market">全市場</button></div>
+    <div class="segbar full" data-segbar="chips"></div>
+    <section class="section full" data-seg="mine"><div class="sect-head"><strong>我的持股・三大法人近 5 日</strong><span class="sortlab">單位：張</span></div>
+      <div class="card" id="chipStack"></div></section>
+    <div class="full" data-seg="market">
+      <div class="switch" id="chipSide"><button data-v="buy">法人買超</button><button data-v="sell">法人賣超</button><button data-v="all">買賣超並列</button></div>
+      <div class="pills" id="chipPills"><button data-p="d1">當日</button><button data-p="d5">近 5 日</button><button data-p="d20">近 20 日</button><span class="gap"></span><button data-w="all">三大法人</button><button data-w="f">外資</button><button data-w="t">投信</button></div>
     </div>
-    <section class="section full"><div class="sect-head"><strong>三大法人買賣超</strong><span class="sortlab" id="chipLabel">依張數 <b>▼</b></span></div>
-      <div class="card"><div class="tablehead" id="chipHead" style="grid-template-columns:1fr 104px 66px"></div>
-      <div id="chipRows"></div>
-      <div class="note" id="chipNote"></div></div></section>
+    <section class="section full" data-seg="market"><div class="sect-head"><strong>全市場排行</strong><span class="sortlab" id="chipLabel">—</span></div>
+      <div class="card" id="chipRows"></div></section>
+    <section class="section full" data-seg="help"><div class="sect-head"><strong>名詞與資料說明</strong></div>
+      <div class="card"><div class="setrow" id="chipNote"></div></div></section>
   </section>
 
   <section class="page" id="page-potential">
@@ -462,7 +497,7 @@ function health(m){ if(!m) return "n"; const a=m.chipL.k,b=m.trendL.k; if(a==="n
 function alertsOf(rows){
   const out=[];
   rows.forEach(x=>{ const m=x.m, th=thOf(x.stock_code), nm=`${x.name} ${x.stock_code}`;
-    if(x.pnlPct!=null&&x.pnlPct<=th.sl) out.push({lv:1,code:x.stock_code,t:`${nm}：損益 ${x.pnlPct.toFixed(1)}%，已低於你設定的停損線 ${th.sl}%。`});
+    if(x.pnlPct!=null&&x.pnlPct<=th.sl) out.push({lv:1,code:x.stock_code,t:`${nm}：損益 ${x.pnlPct.toFixed(1)}%，已低於你設定的停損線 ${th.sl}%${state.showAmt&&x.pnl!=null?`，帳面虧損 ${fmt(Math.abs(Math.round(x.pnl)))} 元`:""}。`});
     if(m&&m.chipL.k==="g"&&m.trendL.k==="g") out.push({lv:2,code:x.stock_code,t:`${nm}：籌碼與趨勢皆偏空（雙綠）。${m.chipL.why}`});
     if(x.pnlPct!=null&&x.pnlPct>=th.tp) out.push({lv:3,code:x.stock_code,t:`${nm}：損益 +${x.pnlPct.toFixed(1)}%，已達你設定的停利線 +${th.tp}%。`});
     if(m){ const p=metrics(x.stock_code,1);
@@ -569,6 +604,124 @@ function fundRows(){
 /* 最近交易日：以加權指數報價日為準，其次 20 日收盤最後一天 */
 function tradeDate(){ const q=state.quotes.TAIEX; if(q&&q.date) return q.date; const any=Object.values(state.hist).find(h=>h.closes&&h.closes.length); return any?any.closes[any.closes.length-1].d:""; }
 
+/* ===== v21 分頁切換（每頁一次只顯示一個區塊；記住最後選的分頁） ===== */
+const SEGS={overview:[["focus","重點"],["asset","資產"],["market","大盤"],["report","日報"]],
+  holdings:[["list","清單"],["pnl","損益圖"],["alert","提醒"]],
+  chips:[["mine","我的持股"],["market","全市場排行"],["help","說明"]]};
+state.seg=Object.assign({overview:"focus",holdings:"list",chips:"mine"},lsGet("zh_seg",{}));
+function applySeg(pg){ const bar=document.querySelector(`[data-segbar="${pg}"]`); if(!bar) return; const cur=state.seg[pg];
+  bar.innerHTML=SEGS[pg].map(([k,n])=>`<button data-sg="${k}" class="${k===cur?"on":""}">${n}</button>`).join("");
+  document.querySelectorAll(`#page-${pg} [data-seg]`).forEach(el=>el.classList.toggle("segoff",!el.dataset.seg.split(" ").includes(cur))); }
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-sg]"); if(!b) return; const pg=b.parentElement.dataset.segbar; state.seg[pg]=b.dataset.sg; lsSet("zh_seg",state.seg);
+  applySeg(pg); window.scrollTo(0,0); if(pg==="overview"){ renderOverview(); drawTaiex(); } else if(pg==="holdings") renderHoldings(); else renderChips(); });
+
+/* ===== 自繪 SVG 圖表（不引外部圖表庫；紅漲綠跌、灰持平） ===== */
+const C_UP="#d92d20", C_DN="#12805c", C_FL="#9aaba7";
+const sgnC=v=>v>0?C_UP:v<0?C_DN:C_FL;
+const short=(s,n)=>{ s=String(s||"").replace(/（示範）/,""); return s.length>n?s.slice(0,n)+"…":s; };
+const nfmt=(v,dec)=>(v>0?"+":v<0?"−":"")+Math.abs(v).toLocaleString("zh-TW",{minimumFractionDigits:dec,maximumFractionDigits:dec});
+/* 水平長條（以 0 為中心，正向紅、負向綠）；marks＝垂直虛線（停損、停利等） */
+function hbarSvg(rows,o={}){
+  if(!rows.length) return `<div class="empty">尚無資料。</div>`;
+  const unit=o.unit??"%", dec=o.dec??1, marks=o.marks||[], W=340, LW=86, R=W-6, rh=26, top=marks.length?20:6;
+  const vs=rows.map(r=>r.v).concat(marks.map(m=>m.v),[0]); let mn=Math.min(...vs), mx=Math.max(...vs);
+  const tw=Math.max(...rows.map(r=>(nfmt(r.v,dec)+unit).length))*6.4+8; const lft=LW+(mn<0?tw:4), rgt=R-(mx>0?tw:4);
+  const X=v=>lft+(v-mn)/((mx-mn)||1)*(rgt-lft), H=top+rows.length*rh+4;
+  let g=`<line x1="${X(0)}" y1="${top-4}" x2="${X(0)}" y2="${H-2}" stroke="#b9cfcb" stroke-width="1"/>`;
+  marks.forEach(m=>{ g+=`<line x1="${X(m.v)}" y1="${top-4}" x2="${X(m.v)}" y2="${H-2}" stroke="${m.c}" stroke-width="1.2" stroke-dasharray="4 3"/><text x="${X(m.v)}" y="11" font-size="10" fill="${m.c}" text-anchor="middle">${esc(m.t)}</text>`; });
+  rows.forEach((r,i)=>{ const y=top+i*rh, x0=X(Math.min(0,r.v)), w=Math.max(1.5,Math.abs(X(r.v)-X(0))), c=sgnC(r.v), pos=r.v>=0;
+    const tx=pos?X(r.v)+4:X(r.v)-4;
+    g+=`<g ${r.code?`data-code="${esc(r.code)}" style="cursor:pointer"`:""}><rect x="0" y="${y}" width="${W}" height="${rh}" fill="transparent"/><text x="${LW-6}" y="${y+16}" font-size="11.5" fill="#183633" text-anchor="end">${esc(short(r.label,7))}</text>
+      <rect x="${x0}" y="${y+6}" width="${w}" height="14" rx="3" fill="${c}" opacity=".88"/><text x="${tx}" y="${y+17}" font-size="11" font-weight="700" fill="${c}" text-anchor="${pos?"start":"end"}">${nfmt(r.v,dec)}${unit}</text></g>`; });
+  return `<svg class="viz" viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`;
+}
+/* 甜甜圈：segs [{v,c,t,hf}]，點扇形可篩選（data-hf） */
+function donutSvg(segs,center,sub){
+  const tot=segs.reduce((s,x)=>s+x.v,0), r=50, C=2*Math.PI*r; let off=0, g="";
+  if(!tot) g=`<circle cx="70" cy="70" r="${r}" fill="none" stroke="#e3eeec" stroke-width="22"/>`;
+  segs.forEach(s=>{ if(!s.v) return; const len=s.v/tot*C; g+=`<circle cx="70" cy="70" r="${r}" fill="none" stroke="${s.c}" stroke-width="22" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)" ${s.hf?`data-hf="${s.hf}" style="cursor:pointer"`:""}/>`; off+=len; });
+  g+=`<text x="70" y="70" font-size="20" font-weight="800" fill="#183633" text-anchor="middle">${esc(center)}</text><text x="70" y="88" font-size="10.5" fill="#52736e" text-anchor="middle">${esc(sub||"")}</text>`;
+  const leg=segs.map(s=>`<div class="lg" ${s.hf?`data-hf="${s.hf}"`:""}><i style="background:${s.c}"></i><span>${esc(s.t)}</span><b>${tot?(s.v/tot*100).toFixed(0)+"%":"—"}</b><small>${s.n??""}</small></div>`).join("");
+  return `<div class="donut"><svg class="viz" viewBox="0 0 140 140" style="max-width:150px">${g}</svg><div class="donutleg">${leg}</div></div>`;
+}
+/* 法人堆疊長條：外資／投信／自營（張），正向往右、負向往左 */
+const C_F="#234c72", C_T="#e8a13a", C_D="#35a18c";
+function stackSvg(rows){
+  if(!rows.length) return `<div class="empty">${state.mkt.failed?"盤後資料待更新。":"尚無持股資料。"}</div>`;
+  const W=340, LW=74, RW=70, rh=30; let mn=0, mx=0;
+  rows.forEach(r=>{ const p=[r.f,r.t,r.d].filter(v=>v>0).reduce((a,b)=>a+b,0), n=[r.f,r.t,r.d].filter(v=>v<0).reduce((a,b)=>a+b,0); mx=Math.max(mx,p); mn=Math.min(mn,n); });
+  if(mx===mn) mx=1; const X=v=>LW+(v-mn)/(mx-mn)*(W-RW-LW), H=rows.length*rh+6;
+  let g=`<line x1="${X(0)}" y1="0" x2="${X(0)}" y2="${H}" stroke="#b9cfcb"/>`;
+  rows.forEach((r,i)=>{ const y=i*rh; let pp=0, nn=0; let bars="";
+    [[r.f,C_F],[r.t,C_T],[r.d,C_D]].forEach(([v,c])=>{ if(!v) return; if(v>0){ bars+=`<rect x="${X(pp)}" y="${y+8}" width="${Math.max(1,X(pp+v)-X(pp))}" height="15" fill="${c}"/>`; pp+=v; } else { bars+=`<rect x="${X(nn+v)}" y="${y+8}" width="${Math.max(1,X(nn)-X(nn+v))}" height="15" fill="${c}"/>`; nn+=v; } });
+    const net=(r.f||0)+(r.t||0)+(r.d||0);
+    g+=`<g data-code="${esc(r.code)}" style="cursor:pointer"><rect x="0" y="${y}" width="${W}" height="${rh}" fill="transparent"/><text x="${LW-6}" y="${y+20}" font-size="11.5" fill="#183633" text-anchor="end">${esc(short(r.label,6))}</text>${bars}
+      <text x="${W-2}" y="${y+20}" font-size="11" font-weight="700" fill="${sgnC(net)}" text-anchor="end">${nfmt(net,0)}</text></g>`; });
+  return `<svg class="viz" viewBox="0 0 ${W} ${H}">${g}</svg><div class="vlegend"><span><i style="background:${C_F}"></i>外資</span><span><i style="background:${C_T}"></i>投信</span><span><i style="background:${C_D}"></i>自營</span><span>右側數字＝三大法人合計（張）</span></div>`;
+}
+/* 價位尺：停損、成本、月線、季線、法人估計成本、現價、停利在同一條軸上的相對位置 */
+function priceRulerSvg(pts,price,cost){
+  pts=pts.filter(p=>p.v!=null&&isFinite(p.v)); if(pts.length<2) return "";
+  const W=340, L=18, R=W-18; const vs=pts.map(p=>p.v); let mn=Math.min(...vs), mx=Math.max(...vs); const pad=(mx-mn)*0.04||1; mn-=pad; mx+=pad;
+  const X=v=>L+(v-mn)/(mx-mn)*(R-L);
+  /* 標籤分道擺放避免重疊：上方 3 道、下方 3 道，依序找第一個放得下的位置 */
+  const lanes=[-1,1,-2,2,-3,3], lastEnd={}; const sorted=[...pts].sort((a,b)=>a.v-b.v);
+  sorted.forEach(p=>{ const x=X(p.v), txt=`${p.t} ${fmt2(p.v)}`, w=[...txt].reduce((n,ch)=>n+(/[\u3000-\u9fff]/.test(ch)?10.8:6.3),0)+10; let cx=Math.min(Math.max(x,L+w/2-14),R-w/2+14);
+    p.lane=lanes.find(l=>(lastEnd[l]??-1e9)<cx-w/2)??lanes[lanes.length-1]; lastEnd[p.lane]=cx+w/2; p.x=x; p.cx=cx; p.txt=txt; });
+  const used=sorted.map(p=>Math.abs(p.lane)), up=Math.max(1,...sorted.filter(p=>p.lane<0).map(p=>-p.lane)), dn=Math.max(0,...sorted.filter(p=>p.lane>0).map(p=>p.lane));
+  const ay=14+up*17, H=ay+14+dn*17+4;
+  let g=`<line x1="${L}" y1="${ay}" x2="${R}" y2="${ay}" stroke="#c9dbd7" stroke-width="6" stroke-linecap="round"/>`;
+  if(price!=null&&cost!=null) g+=`<line x1="${X(Math.min(price,cost))}" y1="${ay}" x2="${X(Math.max(price,cost))}" y2="${ay}" stroke="${sgnC(price-cost)}" stroke-width="6" opacity=".75"/>`;
+  sorted.forEach(p=>{ const ty=p.lane<0?ay-10-(-p.lane-1)*17:ay+20+(p.lane-1)*17;
+    g+=`<line x1="${p.x}" y1="${ay}" x2="${p.cx}" y2="${p.lane<0?ty+3:ty-10}" stroke="${p.c}" stroke-width="1" stroke-dasharray="2 2"/>`;
+    g+=p.now?`<path d="M${p.x-6} ${ay-12} L${p.x+6} ${ay-12} L${p.x} ${ay-3} Z" fill="${p.c}"/>`:`<circle cx="${p.x}" cy="${ay}" r="4.5" fill="#fff" stroke="${p.c}" stroke-width="2"/>`;
+    g+=`<text x="${p.cx}" y="${ty}" font-size="10.5" font-weight="${p.now?800:600}" fill="${p.c}" text-anchor="middle">${esc(p.txt)}</text>`; });
+  return `<svg class="viz" viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+const vizFoot=(concl,date)=>`<div class="vizfoot"><b>${esc(concl)}</b>${date?`<span>資料日 ${ymd(date)}</span>`:""}</div>`;
+const mktDate=()=>state.mkt.meta?state.mkt.meta.lastDate:tradeDate();
+
+/* 總覽：持股健康度甜甜圈 */
+function healthViz(r){ const hc={rr:0,mix:0,gg:0,n:0}; r.forEach(x=>hc[health(x.m)]++);
+  const segs=[{v:hc.rr,c:"#d92d20",t:"雙紅",n:"籌碼與趨勢皆偏多",hf:"rr"},{v:hc.mix,c:"#e8a13a",t:"混合",n:"其中一項偏多或中性",hf:"mix"},{v:hc.gg,c:"#12805c",t:"雙綠",n:"籌碼與趨勢皆偏空",hf:"gg"},{v:hc.n,c:"#c3d0cd",t:"資料不足",n:"盤後資料待更新"}];
+  const k=r.length-hc.n;
+  return donutSvg(segs,`${r.length} 檔`,"台股持股")+`<div class="vlegend" style="margin-top:6px">燈號：<span style="color:#d92d20">紅＝偏多</span><span style="color:#9a6206">黃＝中性</span><span style="color:#0d7a44">綠＝偏空</span><span>灰＝資料不足；點燈號可看依據</span></div>`+vizFoot(k?`雙紅 ${hc.rr}、混合 ${hc.mix}、雙綠 ${hc.gg} 檔${hc.gg?"；雙綠持股宜優先檢視":""}。點色塊可直接篩選。`:"盤後資料待更新，暫無法判斷燈號。",mktDate()); }
+/* 損益圖「% ／ 金額」切換：金額須先通過既有身分驗證；金額自動隱藏後回到 % */
+state.pnlMode="pct";
+const amtMode=()=>state.pnlMode==="amt"&&state.showAmt;
+const pnlToggle=()=>`<div class="mtoggle"><button data-pm="pct" class="${amtMode()?"":"on"}">%</button><button data-pm="amt" class="${amtMode()?"on":""}">金額</button></div>`;
+document.addEventListener("click",async e=>{ const b=e.target.closest("[data-pm]"); if(!b) return; const pm=b.dataset.pm;
+  if(pm==="amt"&&!state.showAmt){ if(!(await verifyIdentity())) return; state.pnlMode="amt"; setShowAmt(true); return; }
+  state.pnlMode=pm; renderAll(); });
+function pnlAmtViz(r){ const L=r.filter(x=>x.pnl!=null); if(!L.length) return `<div class="empty">尚無成本資料。</div>`;
+  const rows=L.map(x=>({label:x.name,v:Math.round(x.pnl),code:x.stock_code})).sort((a,b)=>b.v-a.v);
+  const tot=rows.reduce((s,x)=>s+x.v,0), gain=rows.filter(x=>x.v>0).reduce((s,x)=>s+x.v,0), loss=rows.filter(x=>x.v<0).reduce((s,x)=>s+x.v,0), worst=rows[rows.length-1];
+  const cell=(t,v)=>`<div>${t}<b class="${pctCls(v)}">${nfmt(v,0)}</b></div>`;
+  return pnlToggle()+`<div class="minicards four">${cell("總損益",tot)}${cell("賺錢合計",gain)}${cell("賠錢合計",loss)}<div>最大虧損<b class="${pctCls(worst.v<0?worst.v:0)}">${worst.v<0?short(worst.label,5)+" "+nfmt(worst.v,0):"無虧損"}</b></div></div>`
+    +hbarSvg(rows,{unit:"",dec:0})+vizFoot(`未實現損益合計 ${nfmt(tot,0)} 元；${loss<0?`虧損最多為 ${short(worst.label,6)} ${nfmt(worst.v,0)} 元`:"目前無虧損持股"}。單位：元。1 分鐘後自動隱藏。`,tradeDate()); }
+/* 每檔損益%（含停損、停利線） */
+function pnlViz(r,withMarks){ if(!state.showAmt) state.pnlMode="pct"; if(amtMode()) return pnlAmtViz(r);
+  const rows=r.filter(x=>x.pnlPct!=null).map(x=>({label:x.name,v:x.pnlPct,code:x.stock_code})).sort((a,b)=>b.v-a.v);
+  const t=thGet(); const marks=withMarks?[{v:t.sl,c:C_DN,t:`停損 ${t.sl}%`},{v:t.tp,c:C_UP,t:`停利 +${t.tp}%`}]:[];
+  if(!rows.length) return `<div class="empty">尚無成本資料。</div>`;
+  const hi=rows[0], lo=rows[rows.length-1], below=r.filter(x=>x.pnlPct!=null&&x.pnlPct<=thOf(x.stock_code).sl).length;
+  return pnlToggle()+hbarSvg(rows,{marks})+vizFoot(`最高 ${short(hi.label,6)} ${nfmt(hi.v,1)}%，最低 ${short(lo.label,6)} ${nfmt(lo.v,1)}%${below?`；${below} 檔已低於停損線`:""}。`,tradeDate()); }
+/* 佔比甜甜圈（台股各檔市值比重；只畫 %，不畫金額） */
+const PAL=["#234c72","#35a18c","#d8a644","#8d6cc7","#e07a5f","#5b8fb9","#9aaba7"];
+function shareViz(r){ const L=r.filter(x=>x.value).sort((a,b)=>b.value-a.value); const top=L.slice(0,6), rest=L.slice(6).reduce((s,x)=>s+x.value,0);
+  const segs=top.map((x,i)=>({v:x.value,c:PAL[i],t:short(x.name,6)})); if(rest) segs.push({v:rest,c:PAL[6],t:"其他"});
+  const tot=L.reduce((s,x)=>s+x.value,0), t3=tot?L.slice(0,3).reduce((s,x)=>s+x.value,0)/tot*100:0;
+  return donutSvg(segs,tot?t3.toFixed(0)+"%":"—","前三大佔比")+vizFoot(tot?`前三大持股佔台股 ${t3.toFixed(0)}%，${t3>=60?"集中度偏高":"分散程度適中"}。`:"尚無市值資料。",tradeDate()); }
+/* 資產配置甜甜圈 */
+function allocViz(tw,us,fd){ const tot=tw+us+fd; const segs=[{v:tw,c:"#234c72",t:"台股"},{v:us,c:"#35a18c",t:"美股"},{v:fd,c:"#d8a644",t:"基金與信託"}];
+  return donutSvg(segs,tot?(tw/tot*100).toFixed(0)+"%":"—","台股佔比")+vizFoot(tot?`台股佔全部資產 ${(tw/tot*100).toFixed(0)}%（台幣換算）。`:"尚無資產資料。",tradeDate()); }
+/* 全市場法人買賣超長條（rank.json） */
+function rankViz(period,who,n){ const b=(rankList(period,who,"buy")||[]).slice(0,n), s=(rankList(period,who,"sell")||[]).slice(0,n);
+  if(!b.length&&!s.length) return `<div class="empty">${state.mkt.failed?"盤後資料待更新，全市場排行暫無資料。":"資料讀取中…"}</div>`;
+  const rows=[...b,...[...s].reverse()].map(x=>({label:x.name||x.stock_code,v:x.v||0,code:x.stock_code}));
+  const per={d1:"當日",d5:"近 5 日",d20:"近 20 日"}[period];
+  return hbarSvg(rows,{unit:"",dec:0})+vizFoot(`${WHO[who]}${per}買超第一為 ${b[0]?short(b[0].name,6)+" "+nfmt(b[0].v,0)+" 張":"—"}，${s.length?`賣超第一為 ${short(s[0].name,6)} ${nfmt(s[0].v,0)} 張`:"無賣超資料"}。`,state.mkt.rank&&state.mkt.rank.date||mktDate()); }
+
 /* ===== 總覽（v21：一眼看重點） ===== */
 function twRowsM(){ return twRows().map(x=>({...x,m:metrics(x.stock_code)})); }
 function renderOverview(){
@@ -582,9 +735,9 @@ function renderOverview(){
   /* 1) 今日待留意 */
   const al=alertsOf(r); const md=state.mkt.meta;
   $("alertBox").innerHTML=(al.length?al.slice(0,6).map(a=>`<div class="alert lv${a.lv}" data-code="${esc(a.code)}"><i></i><span>${esc(a.t)}</span><em>›</em></div>`).join("")
-    +(al.length>6?`<a class="viewall" data-hf="alert">另有 ${al.length-6} 條，查看全部觸發持股 ›</a>`:"")
+    +(al.length>6?`<a class="viewall" data-hfa="1">另有 ${al.length-6} 條，查看全部 ›</a>`:"")
     :`<div class="okline">${r.length?"今日持股無觸發條件。":"尚無台股持股。"}</div>`)
-    +`<div class="subline">${state.mkt.failed?"盤後資料待更新，燈號與籌碼條件暫不判斷；停損、停利、單日波動照常判斷。":md?`盤後資料日 ${ymd(md.lastDate)}；`:""}條件：停損 ${thGet().sl}%、停利 +${thGet().tp}%（設定頁可調）、雙綠、燈號轉變、單日 ±5%、融資 5 日增 10% 且股價下跌。規則提醒，非投資建議。</div>`;
+    +`<div class="subline">${state.mkt.failed?"盤後資料待更新，燈號條件暫不判斷；停損、停利照常判斷。":""}停損 ${thGet().sl}%、停利 +${thGet().tp}% 可於設定頁調整。規則提醒，非投資建議。</div>`;
   /* 2) 資產摘要 */
   const val=r.reduce((s,x)=>s+(x.value||0),0), cost=r.filter(x=>x.value!=null&&x.cost!=null).reduce((s,x)=>s+x.cost,0);
   const valC=r.filter(x=>x.value!=null&&x.cost!=null).reduce((s,x)=>s+x.value,0);
@@ -598,14 +751,10 @@ function renderOverview(){
     <div class="metric"><div class="label">今日損益</div><div class="value ${pctCls(dayPct)}">${fmtPct(dayPct)}</div><div class="subline">${state.showAmt&&dayPct!=null?`<span class="${pctCls(dayChg)}">${dayChg>0?"+":""}${fmt(dayChg)}</span>`:MASK}・依昨收計算</div></div>
     <div class="metric"><div class="label">未實現損益</div><div class="value ${pctCls(uplPct)}">${fmtPct(uplPct)}</div><div class="subline">${state.showAmt&&upl!=null?`<span class="${pctCls(upl)}">${upl>0?"+":""}${fmt(upl)}</span>`:MASK}・成本 ${amt(cost)}</div></div>
     <div class="metric"><div class="label">獲利檔數</div><div class="value">${win} ／ ${withPnl}</div><div class="subline">持股 ${r.length} 檔，${withPnl-win} 檔未獲利</div></div>
-    ${tot?`<div class="metric wide" style="display:block"><div class="label">資產配置（台幣換算）</div><div class="baralloc" style="margin-top:6px"><i style="width:${p(val)}%;background:#234c72"></i><i style="width:${p(usV)}%;background:#35a18c"></i><i style="width:${p(fdV)}%;background:#d8a644"></i></div>
-    <div class="alloc-info"><div>台股 <b>${p(val).toFixed(0)}%</b></div><div>美股 <b>${us.length?p(usV).toFixed(0)+"%":"—"}</b></div><div>基金與信託 <b>${fd.length?p(fdV).toFixed(0)+"%":"—"}</b></div><div>匯率 <b>${fxRate()?fxRate().toFixed(2):"—"}</b></div></div></div>`:""}`;
+`;
+  $("allocViz").innerHTML=allocViz(val,usV,fdV); $("pnlVizOv").innerHTML=pnlViz(r,false); $("rankVizOv").innerHTML=rankViz("d1","all",6);
   /* 3) 持股健康度 */
-  const hc={rr:0,mix:0,gg:0,n:0}; r.forEach(x=>hc[health(x.m)]++);
-  $("healthBox").innerHTML=`<div class="hcell rr" data-hf="rr"><b>${hc.rr}</b><span>雙紅</span><small>籌碼與趨勢皆偏多</small></div>
-    <div class="hcell mix" data-hf="mix"><b>${hc.mix}</b><span>混合</span><small>其中一項偏多或中性</small></div>
-    <div class="hcell gg" data-hf="gg"><b>${hc.gg}</b><span>雙綠</span><small>籌碼與趨勢皆偏空</small></div>
-    ${hc.n?`<div class="subline" style="grid-column:1/-1">另有 ${hc.n} 檔資料不足（盤後資料待更新或交易日不足）。</div>`:""}`;
+  $("healthBox").innerHTML=healthViz(r);
   /* 4) 大盤 */
   const diff=avg!=null&&tPct!=null?avg-tPct:null;
   $("ovBox").innerHTML=`<div class="metric wide"><div><div class="label">持股今日（台股 ${withPct.length} 檔等權平均）</div><div class="value big ${pctCls(avg)}">${fmtPct(avg)}</div>
@@ -613,9 +762,10 @@ function renderOverview(){
     <div class="indexbox">加權 ${T?fmt2(T.price):"—"}<small class="${pctCls(tPct)}">${T&&T.prev?fmtChg(T.price-T.prev)+"　"+fmtPct(tPct):"—"}</small>
     <div style="margin-top:4px">櫃買 ${O?fmt2(O.price):"—"}</div><small class="${pctCls(oPct)}">${O&&O.prev?fmtChg(O.price-O.prev)+"　"+fmtPct(oPct):"—"}</small></div></div>`;
   renderReport(r,avg,T,tPct,O,oPct,L,upN,dnN,flN);
-  renderMarket();
+  renderMarket(); applySeg("overview");
 }
-document.addEventListener("click",e=>{ const h=e.target.closest("[data-hf]"); if(!h) return; state.hFilter=h.dataset.hf; lsSet("zh_hFilter",state.hFilter); showPage("holdings"); renderHoldings(); });
+document.addEventListener("click",e=>{ const a=e.target.closest("[data-hfa]"); if(a){ state.seg.holdings="alert"; lsSet("zh_seg",state.seg); showPage("holdings"); renderHoldings(); window.scrollTo(0,0); return; }
+  const h=e.target.closest("[data-hf]"); if(!h) return; state.hFilter=h.dataset.hf; lsSet("zh_hFilter",state.hFilter); state.seg.holdings="list"; lsSet("zh_seg",state.seg); showPage("holdings"); renderHoldings(); window.scrollTo(0,0); });
 
 /* ===== 持股（v21：成本與損益） ===== */
 const SORTN={pnlPct:"損益%",pct:"漲跌%",share:"佔比",value:"市值"};
@@ -634,7 +784,7 @@ function twRowHtml(x){
   const lag=x.date&&tradeDate()&&x.date<tradeDate(); const th=thOf(x.stock_code);
   const toSl=x.pnlPct!=null?x.pnlPct-th.sl:null, toTp=x.pnlPct!=null?th.tp-x.pnlPct:null;
   const dist=x.pnlPct==null?"":x.pnlPct<=th.sl?`<span class="lag">已達停損 ${th.sl}%</span>`:x.pnlPct>=th.tp?`<span class="lag gain">已達停利 +${th.tp}%</span>`:`距停損 ${toSl.toFixed(1)}／停利 ${toTp.toFixed(1)} 點`;
-  return `<div class="srow h4" data-code="${esc(x.stock_code)}"><div class="sname">${esc(x.name)}<small>${esc(x.stock_code)}・佔 ${x.share!=null?x.share.toFixed(1)+"%":"—"}・${ymd(x.date)||"—"}${lag?' <span class="lag">落後</span>':""}</small><small class="dist">${dist}</small></div>
+  return `<div class="srow h4" data-code="${esc(x.stock_code)}"><div class="sname">${esc(x.name)}<small>${esc(x.stock_code)}・佔 ${x.share!=null?x.share.toFixed(1)+"%":"—"}・${ymd(x.date)||"—"}${lag?' <span class="lag">落後</span>':""}</small><small class="dist">${dist}</small><small class="dist">損益 ${state.showAmt&&x.pnl!=null?`<b class="${pctCls(x.pnl)}">${nfmt(Math.round(x.pnl),0)} 元</b>`:MASK}</small></div>
   <div class="num">${fmt2(x.price)}<div class="pct ${pctCls(x.pct)}" style="font-size:12px">${fmtPct(x.pct)}</div></div>
   <div class="num"><b class="${pctCls(x.pnlPct)}" style="font-size:14px">${x.pnlPct==null?"—":(x.pnlPct>0?"+":"")+x.pnlPct.toFixed(1)+"%"}</b><div class="label">成本 ${x.avg_cost!=null?fmt2(x.avg_cost):"—"}</div></div>
   <div class="r lights">${lightChip(x.m&&x.m.chipL,"籌碼",x.stock_code)}${lightChip(x.m&&x.m.trendL,"趨勢",x.stock_code)}</div></div>`;
@@ -663,6 +813,10 @@ function renderHoldings(){
   $("hFilters").innerHTML=lab.filter(([k])=>!["rr","mix"].includes(k)||k===hf).map(([k,n])=>`<button data-f="${k}" class="${k===hf?"on":""}">${n}（${r0.filter(flt[k]).length}）</button>`).join("");
   $("hFilters").querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{ state.hFilter=b.dataset.f; lsSet("zh_hFilter",state.hFilter); renderHoldings(); });
   const r=r0.filter(flt[hf]);
+  $("pnlViz").innerHTML=pnlViz(r0,true); $("shareViz").innerHTML=shareViz(r0);
+  const alA=alertsOf(r0); $("hAlertDate").textContent=tradeDate()?ymd(tradeDate()):"—";
+  $("hAlerts").innerHTML=(alA.length?alA.map(a=>`<div class="alert lv${a.lv}" data-code="${esc(a.code)}"><i></i><span>${esc(a.t)}</span><em>›</em></div>`).join(""):`<div class="okline">今日持股無觸發條件。</div>`)+`<div class="subline">紅點＝已達停損、綠點＝雙綠、橘點＝停利或燈號轉變、灰點＝波動或融資變化。規則提醒，非投資建議。</div>`;
+  applySeg("holdings");
   $("twSub").textContent=`小計 ${amt(tw)}${share(tw)}`;
   $("twRows").innerHTML=r.length?sortTw(r).map(twRowHtml).join(""):`<div class="empty">${r0.length?"沒有符合此篩選條件的持股。":"尚無台股持股。"}</div>`;
   $("usSub").textContent=us.length?`小計 ${amt(usV)}${share(usV)}`:"—";
@@ -748,29 +902,26 @@ function chipList(){
   return out;
 }
 function renderChips(){
-  const c=state.chip; c.who=c.who||"all";
+  const c=state.chip; c.who=c.who||"all"; applySeg("chips"); const seg=state.seg.chips; const md=state.mkt.meta;
+  /* 我的持股：外資／投信／自營近 5 日堆疊 */
+  const rows=twRowsM().filter(x=>x.m).map(x=>({label:x.name,code:x.stock_code,f:x.m.f5,t:x.m.t5,d:x.m.d5,net:x.m.a5})).sort((a,b)=>b.net-a.net);
+  const miss=twRowsM().length-rows.length;
+  $("chipStack").innerHTML=stackSvg(rows)+(rows.length?vizFoot(`近 5 日三大法人買超最多為 ${short(rows[0].label,6)}（${nfmt(rows[0].net,0)} 張）${rows[rows.length-1].net<0?`，賣超最多為 ${short(rows[rows.length-1].label,6)}（${nfmt(rows[rows.length-1].net,0)} 張）`:""}。點長條看個股。`,mktDate()):"")+(miss&&rows.length?`<div class="subline">另有 ${miss} 檔盤後資料待更新。</div>`:"");
+  /* 全市場排行 */
   $("chipSide").querySelectorAll("button").forEach(b=>{ b.classList.toggle("on",b.dataset.v===c.side); b.onclick=()=>{ c.side=b.dataset.v; lsSet("zh_chip",c); renderChips(); }; });
-  $("chipPills").querySelectorAll("button").forEach(b=>{ const on=b.dataset.p?b.dataset.p===c.period:b.dataset.s?b.dataset.s===c.scope:b.dataset.w===c.who; b.classList.toggle("on",on);
-    b.onclick=()=>{ if(b.dataset.p) c.period=b.dataset.p; else if(b.dataset.s) c.scope=b.dataset.s; else c.who=b.dataset.w; lsSet("zh_chip",c); renderChips(); }; });
-  let L=chipList();
+  $("chipPills").querySelectorAll("button").forEach(b=>{ const on=b.dataset.p?b.dataset.p===c.period:b.dataset.w===c.who; b.classList.toggle("on",on);
+    b.onclick=()=>{ if(b.dataset.p) c.period=b.dataset.p; else c.who=b.dataset.w; lsSet("zh_chip",c); renderChips(); }; });
   const per={d1:"當日",d5:"近 5 日",d20:"近 20 日"}[c.period];
-  const md=state.mkt.meta;
-  if(L===null){ $("chipRows").innerHTML=`<div class="empty">${state.mkt.failed?"盤後資料待更新，全市場排行暫無資料。":"資料讀取中…"}</div>`; $("chipNote").textContent=""; return; }
-  const known=L.filter(x=>x.v!=null);
-  if(c.side==="buy") L=known.filter(x=>x.v>0); else if(c.side==="sell") L=known.filter(x=>x.v<0); else L=[...known,...L.filter(x=>x.v==null)];
-  L.sort((a,b)=>c.side==="sell"?(a.v??0)-(b.v??0):Math.abs(b.v??0)-Math.abs(a.v??0));
-  $("chipLabel").innerHTML=`${WHO[c.who]}・${per} <b>${c.side==="sell"?"▲":"▼"}</b>`;
-  $("chipHead").innerHTML=`<span>名稱 代號</span><span class="r on">${WHO[c.who]}${per}</span><span class="r">漲跌%</span>`;
-  const mx=Math.max(...L.map(x=>Math.abs(x.v||0)),1); const open=state.chip.open;
-  $("chipRows").innerHTML=L.length?L.map(x=>{ const m=x.m||metrics(x.stock_code); return `<div class="frow" data-chip="${esc(x.stock_code)}"><div class="g3"><div class="sname">${esc(x.name)}<small>${esc(x.stock_code)}${m?"・"+stHtml(c.who==="t"?m.tS:c.who==="f"?m.fS:m.aS):""}</small></div>
-    <div class="r ${pctCls(x.v)}" style="font-weight:750">${lots(x.v)}</div><div class="pct ${pctCls(x.pct)}">${fmtPct(x.pct)}</div></div>
-    <div class="flowbar"><i style="width:${Math.max(2,Math.abs(x.v||0)/mx*100)}%;background:${(x.v||0)>=0?"#FF4D4F":"#22C55E"}"></i></div>
-    ${open===x.stock_code?(m?instTable(m)+`<div class="detail3"><div>融資餘額<b>${m.mb!=null?fmt(m.mb)+" 張":"—"}</b><small>${m.mbChg!=null?"5 日 "+(m.mbChg>=0?"+":"")+m.mbChg.toFixed(1)+"%":""}</small></div><div>融券餘額<b>${m.ss!=null?fmt(m.ss)+" 張":"—"}</b><small>券資比 ${m.ssr!=null?m.ssr.toFixed(1)+"%":"—"}</small></div><div>外資持股<b>${m.fr!=null?m.fr.toFixed(2)+"%":"—"}</b><small>${m.frChg!=null?"20 日 "+(m.frChg>=0?"+":"")+m.frChg.toFixed(2)+" 個百分點":""}</small></div></div>`
-      :`<div class="subline">${state.mkt.failed?"盤後資料待更新。":"明細讀取中…"}</div>`)+`<a class="viewall" data-code="${esc(x.stock_code)}">看個股詳情 ›</a>`:""}</div>`; }).join("")
-    :`<div class="empty">${per}沒有${WHO[c.who]}${c.side==="buy"?"買超":"賣超"}的${c.scope==="mine"?"持股":"股票"}。</div>`;
-  $("chipRows").querySelectorAll("[data-chip]").forEach(el=>el.onclick=e=>{ if(e.target.closest("[data-code]")||e.target.closest("[data-why]")) return; state.chip.open=state.chip.open===el.dataset.chip?null:el.dataset.chip;
-    if(state.chip.open&&!(state.chip.open in state.mkt.s)) loadMktCodes([state.chip.open]).then(renderChips); renderChips(); });
-  $("chipNote").textContent=`定義：買賣超張數＝買進減賣出，1 張＝1,000 股；三大法人＝外資＋投信＋自營商。資料來源：證交所、櫃買中心盤後公布，資料日 ${md?ymd(md.lastDate):"待更新"}。連買／連賣為由最近一日往前連續同方向的天數。分點資料無穩定免費來源，不以法人冒充分點。`;
+  $("chipLabel").textContent=`${WHO[c.who]}・${per}・單位張`;
+  if(c.side==="all") $("chipRows").innerHTML=rankViz(c.period,c.who,8);
+  else { const L=(rankList(c.period,c.who,c.side)||[]).slice(0,15);
+    $("chipRows").innerHTML=L.length?hbarSvg(L.map(x=>({label:x.name||x.stock_code,v:x.v||0,code:x.stock_code})),{unit:"",dec:0})+vizFoot(`${WHO[c.who]}${per}${c.side==="buy"?"買超":"賣超"}第一為 ${short(L[0].name,6)}（${nfmt(L[0].v,0)} 張）。點長條看個股。`,state.mkt.rank&&state.mkt.rank.date||mktDate())
+      :`<div class="empty">${state.mkt.failed?"盤後資料待更新，全市場排行暫無資料。":state.mkt.rank?`${per}沒有${WHO[c.who]}${c.side==="buy"?"買超":"賣超"}資料。`:"資料讀取中…"}</div>`; }
+  $("chipNote").innerHTML=`<b>買賣超</b><div class="subline">買進張數減賣出張數，1 張＝1,000 股。正數為買超（紅），負數為賣超（綠）。</div>
+    <b>三大法人</b><div class="subline">外資（含外資自營）、投信、自營商（含避險）。外資規模最大，影響權值股；投信偏好中小型股，季底與年底常見作帳；自營商以短線與避險為主。</div>
+    <b>連買／連賣</b><div class="subline">由最近一個交易日往前，連續同方向的天數。外資或投信連續 3 日以上，是籌碼燈判斷的條件之一。</div>
+    <b>融資與券資比</b><div class="subline">融資餘額增加而股價下跌，代表散戶承接、籌碼趨於分散；券資比＝融券餘額 ÷ 融資餘額。</div>
+    <b>資料來源</b><div class="subline">證交所、櫃買中心盤後公布，資料日 ${md?ymd(md.lastDate):"待更新"}。分點資料無穩定免費來源，不以法人冒充分點。規則整理，非投資建議。</div>`;
 }
 /* 外資／投信／自營 × 當日／5 日／20 日＋連續天數 */
 function instTable(m){
@@ -863,7 +1014,10 @@ function renderDetail(){
     const rows=ref.map(([n,v])=>`<tr><th>${n}</th><td>${v!=null?fmt2(v):"—"}</td><td class="${v!=null&&x.price!=null?pctCls(x.price-v):""}">${v!=null&&x.price!=null?((x.price-v)/v*100>=0?"+":"")+((x.price-v)/v*100).toFixed(1)+"%":"—"}</td></tr>`).join("");
     const pc=x.avg_cost&&x.price!=null?(x.price-x.avg_cost)/x.avg_cost*100:null, pi=m&&m.instCost&&x.price!=null?(x.price-m.instCost)/m.instCost*100:null;
     const sent=pc==null?"現價或成本待載入。":`現價${pc>=0?"高於":"低於"}你的成本 ${Math.abs(pc).toFixed(1)}%${pi!=null?`，${pi>=0?"高於":"低於"}法人估計成本 ${Math.abs(pi).toFixed(1)}%`:""}${m&&m.ma20!=null?`，位於月線${x.price>=m.ma20?"之上":"之下"}`:""}。`;
-    cost=`<b>成本分析</b><div class="subline" style="font-size:14px;color:var(--ink);margin:4px 0 8px">${sent}</div>
+    const slP=x.avg_cost?x.avg_cost*(1+th.sl/100):null, tpP=x.avg_cost?x.avg_cost*(1+th.tp/100):null;
+    const ruler=priceRulerSvg([{t:"停損",v:slP,c:C_DN},{t:"成本",v:x.avg_cost,c:"#2f5fa8"},{t:"月線",v:m&&m.ma20,c:"#b8860b"},{t:"季線",v:m&&m.ma60,c:"#8a5a00"},{t:"法人",v:m&&m.instCost,c:"#7d5fb2"},{t:"停利",v:tpP,c:C_UP},{t:"現價",v:x.price,c:"#183633",now:true}],x.price,x.avg_cost);
+    cost=`<b>價位尺</b>${ruler}${vizFoot(sent,m?m.date:x.date)}<div class="vlegend"><span>▼＝現價</span><span>粗線＝成本到現價（紅為獲利、綠為虧損）</span><span>停損 ${th.sl}%、停利 +${th.tp}% 以成本換算</span></div>
+    <b style="display:block;margin-top:12px">比較明細</b>
     <table class="itab cost"><tr><th>比較基準</th><th>價位</th><th>現價相對</th></tr><tr><th>現價</th><td>${fmt2(x.price)}</td><td>—</td></tr>${rows}</table>
     <div class="subline">法人估計成本＝近 20 日三大法人淨買超當日的收盤價，以買超張數加權平均；僅為估算。</div>
     <div class="setrow"><b>部位</b><div class="subline">${fmt2(x.lots)} 張・市值 ${amt(x.value)}・成本 ${amt(x.cost)}・損益 <span class="${pctCls(x.pnl)}">${state.showAmt&&x.pnl!=null?(x.pnl>0?"+":"")+fmt(x.pnl):MASK}</span>（${x.pnlPct!=null?(x.pnlPct>0?"+":"")+x.pnlPct.toFixed(1)+"%":"—"}）・佔台股 ${share!=null?share.toFixed(1)+"%":"—"}</div></div>
@@ -877,9 +1031,11 @@ function renderDetail(){
     <div class="detail3"><div>今日成交量<b>${m.vol!=null?fmt(m.vol)+" 張":"—"}</b></div><div>20 日均量<b>${m.vol20!=null?fmt(m.vol20)+" 張":"—"}</b></div><div>量能倍數<b>${m.volR!=null?m.volR.toFixed(2)+" 倍":"—"}</b></div></div>
     <div class="subline">資料日 ${ymd(m.date)}（證交所／櫃買中心盤後公布）。券資比＝融券餘額 ÷ 融資餘額。</div>`:`<b>籌碼</b>${pend}`;
   /* 基本面 */
-  const fund=m?`<b>基本面</b><div class="detail3"><div>本益比<b>${m.per!=null?fmt2(m.per)+" 倍":"—"}</b></div><div>股價淨值比<b>${m.pbr!=null?fmt2(m.pbr)+" 倍":"—"}</b></div><div>殖利率<b>${m.yld!=null?fmt2(m.yld)+"%":"—"}</b></div></div>
-    <div class="detail3"><div>月營收年增率<b class="${pctCls(m.rev&&m.rev.yoy)}">${m.rev&&m.rev.yoy!=null?(m.rev.yoy>0?"+":"")+fmt2(m.rev.yoy)+"%":"—"}</b></div><div>月營收月增率<b class="${pctCls(m.rev&&m.rev.mom)}">${m.rev&&m.rev.mom!=null?(m.rev.mom>0?"+":"")+fmt2(m.rev.mom)+"%":"—"}</b></div><div>營收月份<b>${m.rev&&m.rev.ym?String(m.rev.ym).slice(0,4)+"/"+String(m.rev.ym).slice(4):"—"}</b></div></div>
-    <div class="subline">本益比、淨值比、殖利率為證交所／櫃買中心盤後公布值（資料日 ${ymd(m.date)}）；月營收為公開資訊觀測站最新公布月份。ETF 無本益比與營收，顯示「—」。</div>`:`<b>基本面</b>${pend}`;
+  const revRows=m&&m.rev?[{label:"年增率",v:m.rev.yoy},{label:"月增率",v:m.rev.mom}].filter(r=>r.v!=null):[];
+  const fund=m?`<b>評價</b><div class="minicards"><div>本益比<b>${m.per!=null?fmt2(m.per)+" 倍":"—"}</b></div><div>股價淨值比<b>${m.pbr!=null?fmt2(m.pbr)+" 倍":"—"}</b></div><div>殖利率<b>${m.yld!=null?fmt2(m.yld)+"%":"—"}</b></div></div>
+    <b style="display:block;margin-top:10px">月營收（${m.rev&&m.rev.ym?String(m.rev.ym).slice(0,4)+"/"+String(m.rev.ym).slice(4):"—"}）</b>
+    ${revRows.length?hbarSvg(revRows)+vizFoot(`營收較去年同月${m.rev.yoy>=0?"成長":"衰退"} ${Math.abs(m.rev.yoy).toFixed(1)}%${m.rev.mom!=null?`，較上月${m.rev.mom>=0?"增加":"減少"} ${Math.abs(m.rev.mom).toFixed(1)}%`:""}。`,m.date):`<div class="subline">ETF 或尚無營收資料。</div>`}
+    <div class="subline">本益比、淨值比、殖利率為證交所／櫃買中心盤後公布值；月營收為公開資訊觀測站最新公布月份。</div>`:`<b>基本面</b>${pend}`;
   const tabs=[["simple","簡單看"],...(x.mine?[["cost","成本分析"]]:[]),["chips","籌碼"],["fund","基本面"]];
   $("detailBox").innerHTML=`<section class="section full"><div class="sect-head"><strong>${esc(x.name)} ${esc(code)}</strong><span class="sortlab">${x.date?ymd(x.date):"—"}${x.market?"・"+x.market:""}</span></div>
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:end"><div><div class="label">${state.quotes[code]&&isLive()?"即時價":"收盤價"}</div><div class="value big">${fmt2(x.price)}</div></div>
