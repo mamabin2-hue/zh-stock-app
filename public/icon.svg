@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#12305A"/><stop offset="1" stop-color="#071324"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F3D9A0"/><stop offset="1" stop-color="#C9A84C"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F3D9A0" stop-opacity=".45"/><stop offset="1" stop-color="#F3D9A0" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- 光束 -->
+  <polygon points="262,150 470,96 470,214" fill="url(#beam)"/>
+  <polygon points="250,150 42,96 42,214" fill="url(#beam)" opacity=".6"/>
+  <!-- 上漲走勢線 -->
+  <polyline points="70,400 150,352 214,374 300,300 360,322 444,236" fill="none" stroke="#E66B70" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+  <!-- 燈塔 -->
+  <path d="M256 84 l26 26 h-52 z" fill="url(#gold)"/>
+  <rect x="228" y="112" width="56" height="10" rx="3" fill="url(#gold)"/>
+  <rect x="234" y="124" width="44" height="48" rx="6" fill="#FFF3D1"/>
+  <rect x="222" y="172" width="68" height="10" rx="3" fill="url(#gold)"/>
+  <path d="M232 184 h48 l18 224 h-84 z" fill="url(#gold)"/>
+  <path d="M236 236 h40 l3 34 h-46 z M231 300 h50 l3 34 h-56 z" fill="#0B1E38" opacity=".85"/>
+  <rect x="190" y="406" width="132" height="16" rx="8" fill="url(#gold)"/>
+</svg>

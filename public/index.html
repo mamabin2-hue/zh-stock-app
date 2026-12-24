@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>籌碼燈塔</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="籌碼燈塔">
 <meta name="theme-color" content="#081629">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <style>
 :root{--bg:#081629;--card:#13263D;--card2:#1B3049;--gold:#D7B778;--up:#E66B70;--down:#35B68B;--muted:#9BAFC4;--line:#293C53;--amber:#E8C877;--text:#EEF2F8}
 *{box-sizing:border-box}html,body{margin:0;padding:0}
@@ -34,8 +36,8 @@ h1{margin:4px 0 0;font-size:28px;letter-spacing:1px}h2{font-size:20px;margin:0 0
 .meter{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--muted);font-size:13px}
 .track{flex:1;height:8px;background:#1b3560;border-radius:99px;overflow:hidden}.track i{display:block;height:100%;border-radius:99px}
 .pills{display:flex;flex-wrap:wrap;gap:8px}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;font-size:13px;font-weight:700}
-.pill i{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:999px;font-size:16px;font-weight:800;border:2px solid currentColor}
+.pill i{width:14px;height:14px;border-radius:50%;background:currentColor;flex:none}
 .p-red{background:#3d1622;color:#ff9aa2}.p-green{background:#0f3527;color:#5ee0a0}.p-amber{background:#3a300d;color:#ffd95e}.p-gray{background:#26313f;color:#aebccb}
 .foot{margin-top:12px;padding-top:10px;border-top:1px solid #ffffff14;color:var(--muted);font-size:13px}
 .up{color:var(--up)}.down{color:var(--down)}
@@ -92,8 +94,9 @@ footer{color:#7d90ad;font-size:12px;margin-top:20px;line-height:1.8}
     <button class="goldbtn" id="passkeyBtn">Face ID／指紋登入</button>
     <div id="emailBox" style="display:none">
       <input class="field" id="email" type="email" placeholder="Email" autocomplete="username">
+      
       <input class="field" id="password" type="password" placeholder="密碼" autocomplete="current-password">
-      <button class="goldbtn" id="emailLoginBtn">Email 登入</button>
+      <button class="goldbtn" id="emailLoginBtn">Email＋密碼登入</button>
       <button class="ghostbtn" id="magicBtn">寄登入連結到 Email（免密碼）</button>
     </div>
     <button class="ghostbtn" id="toggleEmail">改用 Email 登入</button>
@@ -136,7 +139,7 @@ footer{color:#7d90ad;font-size:12px;margin-top:20px;line-height:1.8}
       <button data-sort="pnl">損益排序</button>
       <button data-sort="inst">法人買超排序</button>
     </div>
-    <p class="sub">燈號說明：紅＝偏強、綠＝偏弱、黃＝觀望、灰＝資料不足；燈號是強弱判讀，不是買賣建議。無分點資料時籌碼燈只寫「法人偏買／偏賣」。</p>
+    <p class="sub">燈號怎麼看：🔴 紅燈＝偏強，法人買、趨勢向上；🟡 黃燈＝觀望，等方向明確；🟢 綠燈＝偏弱，法人賣、趨勢向下；⚪ 灰燈＝資料不足。燈號是強弱判讀，不是買賣建議。</p>
     <div class="grid" id="holdingGrid"></div>
     <div class="card"><h3>持股明細表</h3><div class="tblwrap"><table id="holdingTable"></table></div></div>
   </section>
@@ -186,15 +189,22 @@ footer{color:#7d90ad;font-size:12px;margin-top:20px;line-height:1.8}
 const SUPABASE_URL = "https://khfoivstciuowbqavrxr.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Y43Jae5SI0iOhCjEiSxttg_lnw50Nbd"; // TODO: 部署前填入
 const KEY_READY = !SUPABASE_PUBLISHABLE_KEY.startsWith("REPLACE");
-const sb = (KEY_READY && window.supabase) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) : null;
+const sb = (KEY_READY && window.supabase) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth:{ persistSession:true, autoRefreshToken:true, experimental:{ passkey:true } } }) : null;
 
 const $ = id => document.getElementById(id);
 const fmt = n => (n==null||isNaN(n)) ? "—" : Math.round(n).toLocaleString("zh-TW");
 const fmt2 = n => (n==null||isNaN(n)) ? "—" : Number(n).toLocaleString("zh-TW",{maximumFractionDigits:2});
 const cls = n => n>0 ? "up" : n<0 ? "down" : "";
 const sign = n => (n>0?"+":"") + fmt(n);
+/* 美股報價時間一律換算台北時間顯示，避免 UTC 日期看起來像舊資料；無法解析時保留來源原文 */
+const fmtQuoteTime = ts => {
+  if(!ts) return "時間未提供";
+  const d = new Date(ts);
+  if(isNaN(d)) return ts;
+  return new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).format(d) + "（台北）";
+};
 
-let state = { user:null, demo:false, holdings:[], signals:{}, potential:[], snapshots:{}, quotes:{}, taiex:[], sort:"score", page:"overview" };
+let state = { user:null, demo:false, holdings:[], signals:{}, potential:[], snapshots:{}, quotes:{}, usQuotes:{}, fundNavs:{}, usQuoteFailed:false, fundNavFailed:false, fundNavErrors:{}, taiex:[], sort:"score", page:"overview" };
 
 /* 示範資料（僅介面預覽用，非任何人的持股） */
 const DEMO = {
@@ -219,7 +229,8 @@ function lightText(t){
   if(!t) return "資料不足";
   return t.replace("主力出貨警示","法人偏賣").replace("主力偏進貨","法人偏買").replace("主力觀望","法人觀望");
 }
-const pill = t => `<span class="pill ${lightClass(t)}"><i></i>${lightText(t)}</span>`;
+const esc = v => String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pill = t => `<span class="pill ${lightClass(t)}"><i></i>${esc(lightText(t))}</span>`;
 
 /* ===== 導覽：手機底部五入口、平板側邊七分頁 ===== */
 const PAGES = [
@@ -231,14 +242,14 @@ function buildNav(){
     `<button data-nav="${k}"><span class="ic">${i}</span>${n}</button>`).join("");
   $("sideNav").innerHTML = `<div class="brand">籌碼燈塔</div>` + PAGES.map(([k,n,i]) =>
     `<button data-nav="${k}">${i}　${n}</button>`).join("") +
-    `<button data-nav="logout" style="margin-top:auto">登出</button>`;
-  $("moreSheet").innerHTML = [["stock","個股查看"],["us","美股"],["fund","基金與信託"],["logout","登出"]]
+    `<div class="loginNote" style="padding:10px 14px;color:#9BAFC4;font-size:13px"></div><button data-nav="setpass">設定密碼</button><button data-nav="passkey">${pkHintOn()?"重新設定 Face ID":"啟用 Face ID"}</button><button data-nav="logout" style="margin-top:auto">登出</button>`;
+  $("moreSheet").innerHTML = `<div class="loginNote" style="padding:10px 14px;color:#9BAFC4;font-size:13px"></div>` + [["stock","個股查看"],["us","美股"],["fund","基金與信託"],["setpass","設定密碼"],["passkey",pkHintOn()?"重新設定 Face ID":"啟用 Face ID"],["logout","登出"]]
     .map(([k,n])=>`<button data-nav="${k}">${n}</button>`).join("");
   document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{
     const k=b.dataset.nav;
     if(k==="more"){ $("moreSheet").classList.toggle("on"); return; }
     $("moreSheet").classList.remove("on");
-    if(k==="logout"){ logout(); return; }
+    if(k==="logout"){ logout(); return; } if(k==="passkey"){ registerPasskey(); return; } if(k==="setpass"){ setPassword(); return; }
     showPage(k);
   });
 }
@@ -257,41 +268,144 @@ function showPage(k){
 
 /* ===== 登入 ===== */
 function loginMsg(t){ $("loginMsg").textContent=t; }
+function authErrZh(e){
+  const m=(e&&e.message)||String(e||"");
+  if(/rate limit/i.test(m)) return "寄信次數已達上限，請不要重複按；等 QQ 通知新信寄出後，只點最新一封。";
+  if(/invalid login credentials/i.test(m)) return "登入失敗：密碼尚未設定或不正確。請點登入信連結登入後，先按「更多 → 設定密碼」。";
+  if(/expired|invalid/i.test(m)) return "這封登入信連結已使用或已過期，請不要重複點舊信，等最新一封。";
+  return m;
+}
 $("toggleEmail").onclick=()=>{
   const box=$("emailBox"); const open=box.style.display==="none";
   box.style.display=open?"block":"none";
   $("toggleEmail").textContent=open?"收起 Email 登入":"改用 Email 登入";
 };
-$("passkeyBtn").onclick=async()=>{
-  if(!sb){ loginMsg("登入設定尚未完成（publishable key 未填），先以介面預覽模式開啟。"); enterDemo(); return; }
-  try{
-    if(sb.auth.signInWithPasskey){
-      const {error}=await sb.auth.signInWithPasskey();
-      if(error) throw error;
-    }else{
-      loginMsg("此裝置尚未註冊通行密鑰，請先用 Email 登入，登入後於設定註冊 Face ID。");
-      $("emailBox").style.display="block";
-    }
-  }catch(e){ loginMsg("刷臉登入未完成：" + (e.message||e) + "。可改用 Email 登入。"); }
-};
-$("emailLoginBtn").onclick=async()=>{
+/* ===== Face ID（v19，比照雲端會計 pkAutoLogin）=====
+   Supabase 通行密鑰須在 createClient 明示 auth.experimental.passkey，舊版未開，signInWithPasskey 不存在 → 一直顯示「尚未註冊」。
+   這台裝置啟用過 Face ID（PK_HINT）且未登入 → 打開 App 自動叫出一次；自己按登出則本次不自動叫；自動那次失敗不顯示錯誤，留大按鈕可再按。 */
+const PK_HINT="zh_pkHint", PK_OUT="zh_pkManualOut";
+let pkBusy=false, pkAutoTried=false;
+const pkSupported=()=>{ try{ return !!(window.PublicKeyCredential&&navigator.credentials&&sb&&sb.auth&&typeof sb.auth.signInWithPasskey==="function"); }catch(_){ return false; } };
+const pkHintOn=()=>{ try{ return localStorage.getItem(PK_HINT)==="1"; }catch(_){ return false; } };
+const pkSetHint=()=>{ try{ localStorage.setItem(PK_HINT,"1"); }catch(_){} };
+function passkeyErrZh(e){
+  const m=(e&&(e.message||e.code))||String(e||""), n=e&&e.name;
+  if(n==="InvalidStateError") return "這支手機已設定 Face ID，不需再註冊。";
+  if(n==="NotAllowedError"||/not allowed|cancel|abort/i.test(m)) return "Face ID 已取消，可再按一次「Face ID 登入」。";
+  if(/not found|no credential|unknown credential/i.test(m)) return "這支手機尚未設定 Face ID：請先用 Email 登入，登入後按「更多 → 啟用 Face ID」。";
+  if(/network|fetch|timeout/i.test(m)) return "網路連線不穩，請確認網路後再按一次。";
+  return "Face ID 登入未完成，請再按一次；若持續發生，改用 Email 登入。";
+}
+async function pkSignIn(auto){
   if(!sb){ loginMsg("登入設定尚未完成，先以介面預覽模式開啟。"); enterDemo(); return; }
-  const email=$("email").value.trim(), password=$("password").value;
-  if(!email||!password){ loginMsg("請輸入 Email 與密碼。"); return; }
-  loginMsg("登入中…");
-  const {error}=await sb.auth.signInWithPassword({email,password});
-  if(error) loginMsg("登入失敗：" + error.message);
-};
+  if(pkBusy) return;
+  if(!auto) pkAutoTried=true;
+  if(!pkSupported()){ loginMsg("這個瀏覽器不支援 Face ID 登入，請改用 Email 登入。"); $("emailBox").style.display="block"; return; }
+  pkBusy=true;
+  try{
+    const {error}=await sb.auth.signInWithPasskey();
+    if(error) throw error;
+    pkSetHint(); try{ sessionStorage.removeItem(PK_OUT); }catch(_){}
+  }catch(e){ if(!auto) loginMsg(passkeyErrZh(e)); }
+  finally{ pkBusy=false; }
+}
+function pkAutoLogin(){
+  try{
+    if(pkAutoTried||pkBusy||state.user) return;
+    if(sessionStorage.getItem(PK_OUT)==="1") return;
+    if(!pkSupported()||!pkHintOn()) return;
+    if($("loginView").style.display==="none") return;
+    if(document.visibilityState!=="visible"){ document.addEventListener("visibilitychange",function f(){ if(document.visibilityState==="visible"){ document.removeEventListener("visibilitychange",f); pkAutoLogin(); } }); return; }
+    if(document.hasFocus&&!document.hasFocus()&&!pkAutoLogin.waited){
+      pkAutoLogin.waited=true; let done=false;
+      const go=()=>{ if(done)return; done=true; window.removeEventListener("focus",go); setTimeout(pkAutoLogin,300); };
+      window.addEventListener("focus",go); setTimeout(go,1200); return;
+    }
+    pkAutoTried=true; pkSignIn(true);
+  }catch(_){}
+}
+/* 從背景切回來（例如被登出）再自動叫一次；Face ID 視窗本身造成的切換不算 */
+let pkHiddenAt=0;
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="hidden"){ if(!pkBusy) pkHiddenAt=performance.now(); return; }
+  if(!pkHiddenAt) return; const away=performance.now()-pkHiddenAt; pkHiddenAt=0;
+  if(away<1500||pkBusy||state.user) return; pkAutoTried=false; setTimeout(pkAutoLogin,300);
+});
+$("passkeyBtn").onclick=()=>pkSignIn(false);
+$("emailLoginBtn").onclick=async()=>{ const email=$("email").value.trim(),password=$("password").value; if(!email||!password){loginMsg("請輸入 Email 與密碼。");return;} const {error}=await sb.auth.signInWithPassword({email,password}); if(error)loginMsg(authErrZh(error)); };
 $("magicBtn").onclick=async()=>{
   if(!sb){ loginMsg("登入設定尚未完成，先以介面預覽模式開啟。"); enterDemo(); return; }
   const email=$("email").value.trim();
   if(!email){ loginMsg("請先輸入 Email。"); return; }
-  const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
-  loginMsg(error ? "寄送失敗："+error.message : "登入連結已寄到 " + email + "，點信中連結即可登入。");
+  const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
+  loginMsg(error ? authErrZh(error) : "登入連結已寄到 " + email + "，點信中連結即可登入。");
 };
+async function setPassword(){ const pw=prompt("設定登入密碼（至少 8 碼）"); if(!pw)return; if(pw.length<8){alert("密碼至少 8 碼，請重新設定。");return;} const pw2=prompt("請再輸入一次相同密碼確認"); if(pw2!==pw){alert("兩次密碼不一樣，未設定，請重新按「設定密碼」。");return;} const {error}=await sb.auth.updateUser({password:pw}); alert(error?"設定未完成："+authErrZh(error):"密碼設定完成，下次可用 Email＋密碼登入。接著請按「更多 → 啟用 Face ID」。"); }
+async function registerPasskey(){
+  if(!sb||!sb.auth||typeof sb.auth.registerPasskey!=="function"){ alert("這個瀏覽器不支援 Face ID，請用 Safari 開啟主畫面 App。"); return; }
+  try{
+    const {error}=await sb.auth.registerPasskey();
+    if(error) throw error;
+    pkSetHint(); buildNav(); alert("Face ID 已啟用。下次打開 App 會自動跳出 Face ID。");
+  }catch(e){
+    if(e&&e.name==="InvalidStateError"){ pkSetHint(); buildNav(); alert("這支手機已設定 Face ID。下次打開 App 會自動跳出 Face ID。"); return; }
+    alert("Face ID 啟用未完成："+passkeyErrZh(e));
+  }
+}
 async function logout(){
+  try{ sessionStorage.setItem(PK_OUT,"1"); }catch(_){}
   if(sb) await sb.auth.signOut();
   location.reload();
+}
+/* 登入後：帳號已有 Face ID（通行密鑰）→ 記下這台可自動叫出；還沒有 → 頁首顯示一次「啟用 Face ID」提示 */
+async function pkAfterLogin(){
+  try{
+    if(state.demo||!sb||!sb.auth) return;
+    if(pkHintOn()) return;
+    let has=false;
+    try{ const api=sb.auth.passkey; if(api&&typeof api.list==="function"){ const {data}=await api.list(); const arr=Array.isArray(data)?data:(data&&(data.passkeys||data.factors))||[]; has=arr.length>0; } }catch(_){}
+    if(has){ pkSetHint(); buildNav(); return; }
+    if(!window.PublicKeyCredential||sessionStorage.getItem("zh_pkAsked")==="1") return;
+    sessionStorage.setItem("zh_pkAsked","1");
+    const bar=document.createElement("div"); bar.id="pkBar";
+    bar.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;background:#13263D;border:1px solid #D7B778;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;color:#EEF2F8;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)";
+    bar.innerHTML='<span style="flex:1">啟用 Face ID，下次打開 App 自動登入。</span><button id="pkBarYes" style="background:#D7B778;color:#081629;border:0;border-radius:10px;padding:8px 12px;font-weight:700">啟用</button><button id="pkBarNo" style="background:none;color:#9BAFC4;border:0;padding:8px 4px">稍後</button>';
+    document.body.appendChild(bar);
+    $("pkBarYes").onclick=async()=>{ bar.remove(); await registerPasskey(); };
+    $("pkBarNo").onclick=()=>bar.remove();
+  }catch(_){}
+}
+/* 登入紀錄：只記時間與裝置概略，本人 RLS；login_events 表未建時靜默略過，不影響登入 */
+async function recordLogin(){
+  try{
+    if(state.demo || !state.user || !state.user.id) return;
+    let deviceId=localStorage.getItem("zh-device-id");
+    if(!deviceId){ deviceId=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()); localStorage.setItem("zh-device-id",deviceId); }
+    const ua=navigator.userAgent||"";
+    const label=/iPhone/.test(ua)?"iPhone":/iPad/.test(ua)?"iPad":/Android/.test(ua)?"Android":"電腦";
+    const {data,error}=await sb.from("login_events").select("created_at,device_id").order("created_at",{ascending:false}).limit(50);
+    if(error) return;
+    const rows=data||[];
+    const prev=rows[0];
+    /* 手機／平板交替登入是常態：裝置曾出現過就不算新裝置，避免每次誤報 */
+    const knownDevice=rows.some(r=>r.device_id===deviceId);
+    if(prev){
+      const t=new Date(prev.created_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
+      const msg = !knownDevice
+        ? `提醒：這是新裝置登入。上次登入 ${t}，若不是妳本人，請立即改密碼。`
+        : `上次登入 ${t}`;
+      document.querySelectorAll(".loginNote").forEach(n=>n.textContent=msg);
+      /* 新裝置提醒不能只藏在「更多」裡：當下跳一次提醒（同一工作階段只跳一次，避免重複打擾） */
+      if(!knownDevice && !sessionStorage.getItem("zh-new-device-warned")){
+        sessionStorage.setItem("zh-new-device-warned","1"); alert(msg);
+      }
+    }
+    const prevSame=rows.find(r=>r.device_id===deviceId);
+    const stale=!prevSame || (Date.now()-new Date(prevSame.created_at).getTime()>12*3600*1000);
+    if(!prev || !knownDevice || stale){
+      await sb.from("login_events").insert({user_id:state.user.id,device_id:deviceId,device_label:label});
+    }
+  }catch(e){ /* 登入紀錄失敗不擋使用 */ }
 }
 function enterDemo(){
   state.demo=true; state.user={email:"介面預覽"};
@@ -304,11 +418,13 @@ async function enterApp(){
   $("appView").style.display="block";
   $("userMeta").textContent = state.demo ? "介面預覽模式" : (state.user?.email||"");
   buildNav(); showPage("overview");
-  if(!state.demo) await loadData();
+  if(!state.demo){ await loadData(); recordLogin(); pkAfterLogin(); }
   renderAll();
   startQuotes();
 }
 async function loadData(){
+  /* 重複進入／重複呼叫不可累積：加權序列重複會讓月線季線算錯，先清空再填 */
+  state.signals={}; state.snapshots={}; state.taiex=[];
   const [h,s,m] = await Promise.all([
     sb.from("holdings").select("*").order("stock_code"),
     sb.from("signals").select("*").order("trade_date",{ascending:false}).limit(500),
@@ -316,7 +432,10 @@ async function loadData(){
   ]);
   if(h.error) console.warn(h.error);
   state.holdings = h.data || [];
-  state.potential=(s.data||[]).filter(r=>r.evidence&&r.evidence.potential);
+  const potAll=(s.data||[]).filter(r=>r.evidence&&r.evidence.potential);
+  const potLatest=potAll.reduce((mx,r)=>r.trade_date>mx?r.trade_date:mx,"");
+  const potSeen=new Set();
+  state.potential=potAll.filter(r=>r.trade_date===potLatest && !potSeen.has(r.stock_code) && potSeen.add(r.stock_code));
   (s.data||[]).forEach(r=>{ if(!(r.evidence&&r.evidence.potential) && !state.signals[r.stock_code]) state.signals[r.stock_code]=r; });
   (m.data||[]).forEach(r=>{
     if(r.stock_code==="TAIEX"){ state.taiex.push(r); }
@@ -337,7 +456,7 @@ function rows(){
     const value=price!=null?price*shares:null;
     const cost=h.avg_cost!=null?h.avg_cost*shares:null;
     const pnl=(value!=null&&cost!=null)?value-cost:null;
-    return {...h,sig,ev,price,prevClose:q?q.prev:null,quoteTime:q?q.time:null,
+    return {...h,sig,ev,price,prevClose:q?q.prev:null,quoteTime:q?q.time:null,quoteDate:q?q.date:null,
       value,cost,pnl,pnlPct:(pnl!=null&&cost)?pnl/cost*100:null,
       score:ev.score??0,inst5:ev.inst5??null,inst20:ev.inst20??null,
       ma20:ev.ma20??snap.ma20??null,ma60:ev.ma60??snap.ma60??null};
@@ -368,7 +487,7 @@ function renderOverview(){
     (cost?`<br>未實現損益 ${sign(pnl)} 元（成本 ${fmt(cost)} 元，報酬 ${cost?(pnl/cost*100).toFixed(1):"—"}%）。`:"") :
     "尚無持股資料。匯入持股後，這裡會顯示市值、損益與判讀。";
   const alerts=r.filter(x=>lightText(x.sig.chip_light)==="法人偏賣" && (x.pnlPct??0)<-15)
-    .map(x=>`${x.stock_code} ${x.stock_name||""}：法人偏賣，損益 ${x.pnlPct.toFixed(1)}%，列入檢視（不急著攤平）。`);
+    .map(x=>`${esc(x.stock_code)} ${esc(x.stock_name||"")}：法人偏賣，損益 ${x.pnlPct.toFixed(1)}%，列入檢視（不急著攤平）。`);
   $("alertList").innerHTML=alerts.length?alerts.join("<br>"):"目前無觸發檢視條件的持股。";
   drawOverviewCharts();
 }
@@ -393,7 +512,9 @@ function donut(cv,items){
   if(!total){ctx.fillStyle="#9BAFC4";ctx.font="28px sans-serif";ctx.fillText("尚無資料",30,60);return;}
   const colors=["#D7B778","#5B8DEF","#E66B70","#35B68B","#9B7EDE","#E8A15C","#6FC3DF","#8A9BAE"];
   let a=-Math.PI/2; const cx=270,cy=260,R=200,r=118;
-  items.slice(0,8).forEach((it,i)=>{
+  const top=items.slice(0,7), rest=items.slice(7).reduce((s,i)=>s+i.v,0);
+  const show=rest>0?[...top,{label:"其他",v:rest}]:top;
+  show.forEach((it,i)=>{
     const sweep=it.v/total*Math.PI*2;
     ctx.beginPath();ctx.arc(cx,cy,R,a,a+sweep);ctx.arc(cx,cy,r,a+sweep,a,true);ctx.closePath();
     ctx.fillStyle=colors[i%colors.length];ctx.fill();a+=sweep;
@@ -417,7 +538,7 @@ function renderHoldings(){
     const col=x.score>=0?"#E66B70":"#35B68B";
     const day=(x.price!=null&&x.prevClose)?(x.price-x.prevClose):null;
     return `<article class="stock">
-      <div class="top"><div><div class="code">${x.stock_code}</div><h3>${x.stock_name||""}</h3></div>
+      <div class="top"><div><div class="code">${esc(x.stock_code)}</div><h3>${esc(x.stock_name||"")}</h3></div>
       <div class="price"><b>${fmt2(x.price)}</b><small class="${cls(day)}">${day==null?"":(day>0?"▲":day<0?"▼":"")+" "+fmt2(Math.abs(day))}</small></div></div>
       <div class="meter"><span>強弱</span><div class="track"><i style="width:${pct}%;background:linear-gradient(90deg,${col},#D7B778)"></i></div><b>${x.score>0?"+":""}${x.score}</b></div>
       <div class="pills">${pill(x.sig.chip_light)}${pill(x.sig.short_light)}${pill(x.sig.long_light)}</div>
@@ -426,7 +547,7 @@ function renderHoldings(){
     </article>`;}).join("")
     : `<div class="empty">尚無持股。匯入截圖或手動新增後，三燈號會出現在這裡。</div>`;
   $("holdingTable").innerHTML=`<tr><th>代號 名稱</th><th>張數</th><th>成本</th><th>現價</th><th>市值</th><th>損益</th><th>報酬</th></tr>`+
-    r.map(x=>`<tr><td>${x.stock_code} ${x.stock_name||""}</td><td>${fmt2(x.lots)}</td><td>${fmt2(x.avg_cost)}</td><td>${fmt2(x.price)}</td><td>${fmt(x.value)}</td><td class="${cls(x.pnl)}">${x.pnl==null?"—":sign(x.pnl)}</td><td class="${cls(x.pnlPct)}">${x.pnlPct==null?"—":x.pnlPct.toFixed(1)+"%"}</td></tr>`).join("");
+    r.map(x=>`<tr><td>${esc(x.stock_code)} ${esc(x.stock_name||"")}</td><td>${fmt2(x.lots)}</td><td>${fmt2(x.avg_cost)}</td><td>${fmt2(x.price)}</td><td>${fmt(x.value)}</td><td class="${cls(x.pnl)}">${x.pnl==null?"—":sign(x.pnl)}</td><td class="${cls(x.pnlPct)}">${x.pnlPct==null?"—":x.pnlPct.toFixed(1)+"%"}</td></tr>`).join("");
 }
 document.querySelectorAll("#sortTools button").forEach(b=>b.onclick=()=>{
   state.sort=b.dataset.sort;
@@ -436,28 +557,35 @@ document.querySelectorAll("#sortTools button").forEach(b=>b.onclick=()=>{
 
 function renderStockSelect(){
   const r=rows();
-  $("stockSelect").innerHTML=r.map(x=>`<option value="${x.stock_code}">${x.stock_code} ${x.stock_name||""}</option>`).join("");
+  $("stockSelect").innerHTML=r.map(x=>`<option value="${esc(x.stock_code)}">${esc(x.stock_code)} ${esc(x.stock_name||"")}</option>`).join("");
   $("stockSelect").onchange=()=>renderStockDetail($("stockSelect").value);
   if(r.length) renderStockDetail(r[0].stock_code);
   else $("stockDetail").innerHTML=`<div class="empty">尚無持股可查看。</div>`;
 }
 function renderStockDetail(code){
   const x=rows().find(r=>r.stock_code===code); if(!x) return;
+  const todayTpe=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()).replace(/-/g,"");
+  const nowTpe=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());
+  const toSec=v=>{const a=(v||"").split(":").map(Number);return a.length===3&&a.every(n=>!isNaN(n))?a[0]*3600+a[1]*60+a[2]:null;};
+  const priceLabel=x.quoteTime&&x.quoteDate===todayTpe&&toSec(nowTpe)!=null&&toSec(x.quoteTime)!=null&&(toSec(nowTpe)-toSec(x.quoteTime)<=600)
+    ?`現價（即時 ${x.quoteTime}）`
+    :x.quoteTime?`最近報價（${(x.quoteDate||"").replace(/(\d{4})(\d{2})(\d{2})/,"$1-$2-$3")} ${x.quoteTime}）`
+    :"最近收盤價（盤後資料）";
   $("stockDetail").innerHTML=`<div class="card">
-    <div class="code">${x.stock_code}</div><h2>${x.stock_name||""}</h2>
+    <div class="code">${esc(x.stock_code)}</div><h2>${esc(x.stock_name||"")}</h2>
     <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
-      <div class="kpi"><b>${fmt2(x.price)}</b><small>現價（盤中即時）</small></div>
+      <div class="kpi"><b>${fmt2(x.price)}</b><small>${priceLabel}</small></div>
       <div class="kpi"><b>${fmt2(x.avg_cost)}</b><small>平均成本</small></div>
       <div class="kpi"><b>${fmt(x.value)}</b><small>市值（元）</small></div>
       <div class="kpi"><b class="${cls(x.pnl)}">${x.pnl==null?"—":sign(x.pnl)}</b><small>未實現損益（元）</small></div>
     </div>
     <div class="pills">${pill(x.sig.chip_light)}${pill(x.sig.short_light)}${pill(x.sig.long_light)}</div>
     <p style="line-height:1.9;margin-top:14px">
-    判讀：籌碼面「${lightText(x.sig.chip_light)}」、短期「${lightText(x.sig.short_light)}」、長期「${lightText(x.sig.long_light)}」。<br>
+    判讀：籌碼面「${esc(lightText(x.sig.chip_light))}」、短期「${esc(lightText(x.sig.short_light))}」、長期「${esc(lightText(x.sig.long_light))}」。<br>
     證據：法人 5 日 ${x.inst5==null?"資料不足":fmt(x.inst5)+" 張"}、20 日 ${x.inst20==null?"資料不足":fmt(x.inst20)+" 張"}；
     月線 ${fmt2(x.ma20)}、季線 ${fmt2(x.ma60)}。<br>
     下一步觀察：${x.ma20?`站回月線 ${fmt2(x.ma20)} 之上轉中性`:"等待資料補齊"}${x.ma60?`，站上季線 ${fmt2(x.ma60)} 轉強`:""}。
-    ${x.sig.trade_date?`<br><span class="sub">燈號資料日 ${x.sig.trade_date}，盤後更新。</span>`:""}</p></div>`;
+    ${x.sig.trade_date?`<br><span class="sub">燈號資料日 ${esc(x.sig.trade_date)}，盤後更新。</span>`:""}</p></div>`;
 }
 
 /* ===== 市場趨勢 ===== */
@@ -515,54 +643,143 @@ function drawTaiex(){
 /* ===== 潛力股／美股／基金（資料登入後自資料庫讀取） ===== */
 function renderPotential(){
   const items=(state.potential&&state.potential.length)?state.potential:Object.values(state.signals).filter(s=>s.evidence&&s.evidence.potential);
-  $("potentialList").innerHTML=items.length?items.map(s=>
-    `<div class="card"><b>${s.stock_code}</b> ${pill(s.chip_light)} ${pill(s.short_light)} ${pill(s.long_light)}
-     <div class="sub" style="margin-top:8px">${s.evidence.reason||""}（資料日 ${s.trade_date}）</div></div>`).join("")
+  $("potentialList").innerHTML=items.length?items.map(s=>{
+    const q=state.quotes[s.stock_code]; const px=q&&q.price!=null?q.price:(s.evidence.close!=null?s.evidence.close:null);
+    return `<div class="card"><b>${esc(s.stock_code)}</b> <span style="float:right;font-size:22px;font-weight:800">${px==null?"—":fmt2(px)} 元</span><br>${pill(s.chip_light)} ${pill(s.short_light)} ${pill(s.long_light)}
+     <div class="sub" style="margin-top:8px">${esc(s.evidence.reason||"")}（資料日 ${esc(s.trade_date)}）</div></div>`;}).join("")
     : `<div class="empty">今日名單尚未產生。盤後掃描完成後，候選股與證據會列在這裡。</div>`;
 }
 function renderUsFund(){
   const us=state.holdings.filter(h=>h.market==="US");
   const fund=state.holdings.filter(h=>h.market==="FUND"||h.market==="TRUST");
-  const list=(arr,empty)=>arr.length?`<div class="tblwrap"><table><tr><th>代號 名稱</th><th>單位</th><th>成本</th></tr>`+
-    arr.map(h=>`<tr><td>${h.stock_code} ${h.stock_name||""}</td><td>${fmt2(h.lots)}</td><td>${fmt2(h.avg_cost)}</td></tr>`).join("")+"</table></div>"
-    :`<div class="empty">${empty}</div>`;
-  $("usList").innerHTML=list(us,"尚無美股持股。匯入後顯示於此。");
-  $("fundList").innerHTML=list(fund,"尚無基金與信託持股。匯入後顯示於此。");
+  const usHtml=us.length?`<div class="tblwrap"><table><tr><th>代號 名稱</th><th>單位</th><th>成本</th><th>最新價（美元）</th><th>漲跌</th></tr>`+
+    us.map(h=>{const q=state.usQuotes[h.stock_code];
+      return `<tr><td>${esc(h.stock_code)} ${esc(h.stock_name||"")}</td><td>${fmt2(h.lots)}</td><td>${fmt2(h.avg_cost)}</td>`+
+      `<td>${q?fmt2(q.price):(state.usQuoteFailed?"暫時讀不到":"讀取中")}</td><td>${q?esc(q.percentageChange||""):""}</td></tr>`+
+      (q?`<tr><td colspan="5" class="sub">報價時間 ${fmtQuoteTime(q.timestamp)}（來源 ${esc(q.source||"Nasdaq")}${q.isRealTime?"":"，延遲"}）</td></tr>`:"");
+    }).join("")+"</table></div>"
+    :`<div class="empty">尚無美股持股。匯入後顯示於此。</div>`;
+  const fundHtml=fund.length?`<div class="tblwrap"><table><tr><th>代號 名稱</th><th>單位</th><th>成本</th><th>最新淨值</th></tr>`+
+    fund.map(h=>{const n=state.fundNavs[h.stock_code];
+      return `<tr><td>${esc(h.stock_code)} ${esc(h.stock_name||"")}</td><td>${fmt2(h.lots)}</td><td>${fmt2(h.avg_cost)}</td>`+
+      `<td>${n&&n.nav!=null?fmt2(n.nav)+" "+esc(n.currency||""):"—"}</td></tr>`+
+      (h.market==="TRUST"?`<tr><td colspan="4" class="sub">信託部位，不以基金淨值顯示。</td></tr>`
+        :n&&n.nav!=null?`<tr><td colspan="4" class="sub">淨值日 ${n.date.slice(0,4)}-${n.date.slice(4,6)}-${n.date.slice(6,8)}（來源 ${esc(n.source)}）</td></tr>`
+        :`<tr><td colspan="4" class="sub">${state.fundNavFailed||(state.fundNavErrors[h.stock_code]&&state.fundNavErrors[h.stock_code]!=="no verified free NAV source")?"淨值暫時讀不到，稍後自動重試，不以舊淨值假裝最新。":state.fundNavErrors[h.stock_code]?"淨值來源尚未接線，不以舊淨值假裝最新。":"淨值讀取中…"}</td></tr>`);
+    }).join("")+"</table></div>"
+    :`<div class="empty">尚無基金與信託持股。匯入後顯示於此。</div>`;
+  $("usList").innerHTML=usHtml;
+  $("fundList").innerHTML=fundHtml;
+}
+async function fetchJsonRetry(url,timeoutMs){
+  /* 免費上游偶爾逾時（2026-12-22 實測基金端點首次逾時、重讀成功）：逾時中止並自動重試一次 */
+  for(let attempt=0;attempt<2;attempt++){
+    const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),timeoutMs);
+    try{ const r=await fetch(url,{signal:ctrl.signal}); clearTimeout(timer);
+      if(!r.ok) throw new Error("http "+r.status); return await r.json();
+    }catch(e){ clearTimeout(timer); if(attempt===1) throw e; }
+  }
+}
+let usQuotesInFlight=false; let fundNavsInFlight=false;
+async function fetchUsQuotes(){
+  if(usQuotesInFlight) return; /* 上一輪未回來不疊加（逾時重試最長約 40 秒） */
+  usQuotesInFlight=true;
+  try{ await fetchUsQuotesOnce(); } finally{ usQuotesInFlight=false; }
+}
+async function fetchUsQuotesOnce(){
+  const symbols=[...new Set(state.holdings.filter(h=>h.market==="US").map(h=>h.stock_code))];
+  if(!symbols.length) return;
+  try{
+    const j=await fetchJsonRetry("/api/us-quotes?symbols="+encodeURIComponent(symbols.join(",")),20000);
+    (j.quotes||[]).forEach(q=>{ if(q.price) state.usQuotes[q.symbol]=q; });
+    state.usQuoteFailed=false; renderUsFund();
+  }catch(e){ state.usQuoteFailed=true; renderUsFund(); /* 失敗明示暫時讀不到，不顯示假價格 */ }
+}
+async function fetchFundNavs(){
+  if(fundNavsInFlight) return; /* 上一輪未回來不疊加（逾時重試最長約 100 秒） */
+  fundNavsInFlight=true;
+  try{ await fetchFundNavsOnce(); } finally{ fundNavsInFlight=false; }
+}
+async function fetchFundNavsOnce(){
+  const codes=[...new Set(state.holdings.filter(h=>h.market==="FUND").map(h=>h.stock_code))];
+  if(!codes.length) return;
+  try{
+    const j=await fetchJsonRetry("/api/fund-nav?codes="+encodeURIComponent(codes.join(",")),50000);
+    (j.navs||[]).forEach(n=>{ if(n.nav!=null){state.fundNavs[n.code]=n; delete state.fundNavErrors[n.code];} else if(n.error) state.fundNavErrors[n.code]=n.error; });
+    state.fundNavFailed=false; renderUsFund();
+  }catch(e){ state.fundNavFailed=true; renderUsFund(); /* 失敗明示暫時讀不到，不顯示假淨值 */ }
 }
 
 /* ===== MIS 即時報價：5 秒輪詢 ===== */
-let quoteTimer=null;
+let quoteTimer=null; let quotesInFlight=false;
+async function fetchWithTimeout(url,timeoutMs){
+  const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),timeoutMs);
+  try{ return await fetch(url,{cache:"no-store",signal:ctrl.signal}); }
+  finally{ clearTimeout(timer); }
+}
+async function misFetch(ex){
+  // 先走同站中繼（/api/quotes，避開證交所跨站限制），失敗再直連證交所；兩段都設逾時，上游卡住不拖住 5 秒輪詢
+  try{
+    const r=await fetchWithTimeout("/api/quotes?ex_ch="+encodeURIComponent(ex),8000);
+    if(r.ok){ const j=await r.json(); if(j&&j.msgArray) return j; }
+  }catch(e){}
+  const r=await fetchWithTimeout("https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch="+ex+"&json=1&delay=0",8000);
+  return await r.json();
+}
 async function fetchQuotes(){
+  if(quotesInFlight) return; /* 上一輪未回來不疊加新請求，避免慢上游時請求堆積 */
+  quotesInFlight=true;
+  try{ await fetchQuotesOnce(); } finally{ quotesInFlight=false; }
+}
+async function fetchQuotesOnce(){
   const codes=[...new Set(state.holdings.filter(h=>!h.market||h.market==="TW").map(h=>h.stock_code))];
   const ex=[...codes.map(c=>"tse_"+c+".tw"),"tse_t00.tw"].join("|");
   try{
-    const r=await fetch("https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch="+ex+"&json=1&delay=0",{cache:"no-store"});
-    const j=await r.json();
-    let got=0;
+    const j=await misFetch(ex);
+    let got=0; const roundGot=new Set();
     (j.msgArray||[]).forEach(m=>{
-      const price=parseFloat(m.z); if(isNaN(price)) return;
+      const price=parseFloat(m.z!=="-"?m.z:(m.trade&&m.trade.z)); if(isNaN(price)) return;
       const code=m.c==="t00"?"TAIEX":m.c;
-      state.quotes[code]={price,prev:parseFloat(m.y)||null,time:m.t||""}; got++;
+      state.quotes[code]={price,prev:parseFloat(m.y)||null,time:m.t||(m.trade&&m.trade.t)||"",date:m.d||""}; got++; roundGot.add(code);
     });
-    // 上市查無者改查上櫃
-    const missing=codes.filter(c=>!state.quotes[c]);
+    // 本輪上市查無者改查上櫃（每輪都查，上櫃價才會跟著跳）
+    const missing=codes.filter(c=>!roundGot.has(c));
     if(missing.length){
       const ex2=missing.map(c=>"otc_"+c+".tw").join("|");
-      const r2=await fetch("https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch="+ex2+"&json=1&delay=0",{cache:"no-store"});
-      const j2=await r2.json();
-      (j2.msgArray||[]).forEach(m=>{const p=parseFloat(m.z);if(!isNaN(p)){state.quotes[m.c]={price:p,prev:parseFloat(m.y)||null,time:m.t||""};got++;}});
+      const j2=await misFetch(ex2);
+      (j2.msgArray||[]).forEach(m=>{const p=parseFloat(m.z!=="-"?m.z:(m.trade&&m.trade.z));if(!isNaN(p)){state.quotes[m.c]={price:p,prev:parseFloat(m.y)||null,time:m.t||(m.trade&&m.trade.t)||"",date:m.d||""};got++;}});
     }
     const t=state.quotes["TAIEX"]?.time||"";
-    $("quoteMeta").textContent=got?`即時報價 ${t} 更新（5 秒輪詢）`:"目前非交易時段，顯示最近收盤資料";
+    const qd=state.quotes["TAIEX"]?.date||"";
+    const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()).replace(/-/g,"");
+    /* 非交易日／盤後不假裝即時：報價日期不是今天就標最近收盤與日期 */
+    /* 同日收盤後報價時間停在 13:30 附近：與台北現在差超過 10 分鐘就不稱即時（2026-12-22 15:10 實測） */
+    const nowTpe=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());
+    const toSec=x=>{const a=(x||"").split(":").map(Number);return a.length===3&&a.every(n=>!isNaN(n))?a[0]*3600+a[1]*60+a[2]:null;};
+    const stale=toSec(t)!=null&&toSec(nowTpe)!=null&&(toSec(nowTpe)-toSec(t)>600);
+    $("quoteMeta").textContent=!got?"目前非交易時段，顯示最近收盤資料"
+      :qd&&qd!==today?`目前非交易時段，顯示 ${qd.slice(0,4)}-${qd.slice(4,6)}-${qd.slice(6,8)} 最近收盤資料`
+      :stale?`目前非交易時段，顯示今日 ${t.slice(0,5)} 收盤資料`
+      :`即時報價 ${t} 更新（5 秒輪詢）`;
     renderOverview(); renderHoldings(); renderMarket();
     if(state.page==="stock"&&$("stockSelect").value) renderStockDetail($("stockSelect").value);
   }catch(e){
     $("quoteMeta").textContent="即時報價連線受阻，顯示最近收盤資料";
   }
 }
+let usQuoteTimer=null; let fundNavTimer=null;
+let resumeRefreshBound=false;
 function startQuotes(){
-  fetchQuotes();
-  clearInterval(quoteTimer);
+  fetchQuotes(); fetchUsQuotes(); fetchFundNavs();
+  /* 背景時排程跳過讀取，回前景／恢復連線要立即刷新，否則美股與基金會停在舊價最久一小時 */
+  if(!resumeRefreshBound){ resumeRefreshBound=true;
+    document.addEventListener("visibilitychange",()=>{ if(!document.hidden && $("appView").style.display!=="none"){ fetchQuotes(); fetchUsQuotes(); fetchFundNavs(); } });
+    window.addEventListener("online",()=>{ if($("appView").style.display!=="none"){ fetchQuotes(); fetchUsQuotes(); fetchFundNavs(); } });
+  }
+  clearInterval(usQuoteTimer); clearInterval(fundNavTimer); clearInterval(quoteTimer);
+  usQuoteTimer=setInterval(()=>{ if(!document.hidden) fetchUsQuotes(); },900000);
+  /* 基金淨值每日更新：每小時重讀，啟動時讀取失敗才真的會自動重試（畫面已如此承諾） */
+  fundNavTimer=setInterval(()=>{ if(!document.hidden) fetchFundNavs(); },3600000);
   quoteTimer=setInterval(()=>{ if(!document.hidden) fetchQuotes(); },5000);
 }
 
@@ -570,11 +787,13 @@ function startQuotes(){
 (async()=>{
   if("serviceWorker" in navigator){ try{ await navigator.serviceWorker.register("sw.js"); }catch(e){} }
   if(!sb){ loginMsg("登入設定尚未完成（publishable key 未填）。按 Face ID 可先看介面預覽。"); return; }
+  if(location.hash.includes("error")){ loginMsg("這封登入信連結已使用或已過期，請不要重複點舊信，等 QQ 通知最新一封。"); $("emailBox").style.display="block"; history.replaceState(null,"",location.pathname); }
   const {data}=await sb.auth.getSession();
-  if(data.session){ state.user=data.session.user; await loadData(); enterApp(); }
+  if(data.session){ state.user=data.session.user; enterApp(); }
+  else { pkAutoLogin(); }
   sb.auth.onAuthStateChange(async(_e,session)=>{
     if(session && $("appView").style.display==="none"){
-      state.user=session.user; await loadData(); enterApp();
+      state.user=session.user; enterApp();
     }
   });
 })();

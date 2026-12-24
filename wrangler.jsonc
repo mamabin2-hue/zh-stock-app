@@ -1,0 +1,7 @@
+{
+  "name": "zh-stock-app",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "routes": [{ "pattern": "s.zhuohsin.com/*", "zone_name": "zhuohsin.com" }]
+}
