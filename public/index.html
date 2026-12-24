@@ -616,7 +616,7 @@ function detailData(code){
   const p=potRows().find(r=>r.stock_code===code); const q=state.quotes[code]; const lc=lastClose(code), pc=prevCloseOf(code); const t=state.t86&&state.t86.rows&&state.t86.rows[code];
   const price=q&&q.price!=null?q.price:lc?lc.c:null, prev=q&&q.price!=null?q.prev:pc?pc.c:null;
   const H=state.hist[code]; const c20=H&&H.closes&&H.closes.length>=20?H.closes.map(v=>v.c):null;
-  return {stock_code:code,name:(p&&p.name)||(t&&t.name)||(H&&H.name)||"",sig:p||{},ev:(p&&p.ev)||{},price,prev,pct:price!=null&&prev?(price-prev)/prev*100:null,
+  return {stock_code:code,name:(p&&p.name)||(t&&t.name)||(H&&H.name)||(q&&q.name)||"",sig:p||{},ev:(p&&p.ev)||{},price,prev,pct:price!=null&&prev?(price-prev)/prev*100:null,
     date:q&&q.price!=null?q.date:lc?lc.d:"",inst1:t?t.total/1000:null,t86:t||null,inst5:p?p.inst5:null,inst20:null,ma20:c20?c20.reduce((a,b)=>a+b,0)/20:(p&&p.ma20),ma20src:c20?"近 20 日收盤平均":"盤後資料",market:(H||{}).market||(t&&t.market)||"",mine:false};
 }
 function renderDetail(){
@@ -624,7 +624,7 @@ function renderDetail(){
   const tw=twRows(); const twV=tw.reduce((s,r)=>s+(r.value||0),0); const share=x.mine&&twV&&x.value?x.value/twV*100:null;
   const tab=state.detailTab;
   const chipJ=lightText(x.sig.chip_light), shortJ=lightText(x.sig.short_light);
-  const simple=`<b>QQ 分析（規則試算）</b><div class="subline" style="font-size:14px;line-height:1.8;color:var(--ink)">
+  const simple=`<b>規則分析（試算）</b><div class="subline" style="font-size:14px;line-height:1.8;color:var(--ink)">
     判讀：籌碼「${esc(chipJ)}」、短期「${esc(shortJ)}」、長期「${esc(lightText(x.sig.long_light))}」。<br>
     證據：${x.price!=null?`${x.date?ymd(x.date)+" ":""}價格 ${fmt2(x.price)}、${fmtPct(x.pct)}`:"價格待載入"}；三大法人當日 ${x.inst1!=null?lots(x.inst1):"待載入"}${state.t86?`（${ymd(state.t86.twseDate||state.t86.tpexDate)}）`:""}；月線 ${x.ma20!=null?fmt2(x.ma20)+"（"+x.ma20src+"）":"資料待接"}。<br>
     反證：${x.ma20!=null&&x.price!=null?(x.price>=x.ma20?`跌破月線 ${fmt2(x.ma20)} 且法人轉賣超，偏強失效。`:`站回月線 ${fmt2(x.ma20)} 且法人轉買超，偏弱失效。`):"資料不足，暫不判斷。"}<br>
@@ -928,14 +928,14 @@ async function fetchQuotesOnce(){
     (j.msgArray||[]).forEach(m=>{
       const price=parseFloat(m.z!=="-"?m.z:(m.trade&&m.trade.z)); if(isNaN(price)) return;
       const code=m.c==="t00"?"TAIEX":m.c==="o00"?"OTC":m.c;
-      state.quotes[code]={price,prev:parseFloat(m.y)||null,time:m.t||(m.trade&&m.trade.t)||"",date:m.d||""}; got++; roundGot.add(code);
+      state.quotes[code]={price,name:m.n||"",prev:parseFloat(m.y)||null,time:m.t||(m.trade&&m.trade.t)||"",date:m.d||""}; got++; roundGot.add(code);
     });
     // 本輪上市查無者改查上櫃（每輪都查，上櫃價才會跟著跳）
     const missing=codes.filter(c=>!roundGot.has(c)&&!isOtc(c));
     if(missing.length){
       const ex2=missing.map(c=>"otc_"+c+".tw").join("|");
       const j2=await misFetch(ex2);
-      (j2.msgArray||[]).forEach(m=>{const p=parseFloat(m.z!=="-"?m.z:(m.trade&&m.trade.z));if(!isNaN(p)){state.quotes[m.c]={price:p,prev:parseFloat(m.y)||null,time:m.t||(m.trade&&m.trade.t)||"",date:m.d||""};got++;}});
+      (j2.msgArray||[]).forEach(m=>{const p=parseFloat(m.z!=="-"?m.z:(m.trade&&m.trade.z));if(!isNaN(p)){state.quotes[m.c]={price:p,name:m.n||"",prev:parseFloat(m.y)||null,time:m.t||(m.trade&&m.trade.t)||"",date:m.d||""};got++;}});
     }
     const t=state.quotes["TAIEX"]?.time||"";
     const qd=state.quotes["TAIEX"]?.date||"";
