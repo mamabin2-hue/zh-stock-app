@@ -117,7 +117,7 @@ nav button.on{color:var(--accent);font-weight:700}
 nav.side{display:none}
 .toast{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;background:#183633;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 8px 24px #0004;display:none}
 /* v21 分頁與圖表 */
-.segbar{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:35;display:flex;gap:3px;background:var(--bg);padding:6px 0 8px;margin:-4px 0 6px}
+.segbar{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:35;display:flex;gap:3px;background:var(--bg);padding:8px 0 10px;margin:-4px 0 10px;box-shadow:0 8px 10px -8px rgba(0,40,36,.25)}
 .segbar button{flex:1;font-size:14px;font-weight:650;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:7px 0;min-height:38px}
 .segbar button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .page [data-seg].segoff{display:none!important}
@@ -245,12 +245,12 @@ ul.exp{margin:4px 0 6px;padding-left:18px;font-size:13.5px;line-height:1.75}
 
   <section class="page" id="page-holdings">
     <div class="segbar full" data-segbar="holdings"></div>
-    <section class="section full" data-seg="pnl"><div class="sect-head"><strong>各檔損益</strong><span class="sortlab">虛線＝停損／停利</span></div>
-      <div class="card" id="pnlViz"></div></section>
     <section class="section" data-seg="pnl"><div class="sect-head"><strong>成本與損益</strong><span class="sortlab">金額預設隱藏</span></div>
       <div class="card overview" id="hSummary"></div></section>
     <section class="section" data-seg="pnl"><div class="sect-head"><strong>持股佔比</strong><span class="sortlab">依市值</span></div>
       <div class="card" id="shareViz"></div></section>
+    <section class="section full" data-seg="pnl"><div class="sect-head"><strong>各檔損益</strong><span class="sortlab">虛線＝停損／停利</span></div>
+      <div class="card" id="pnlViz"></div></section>
     <section class="section full" data-seg="alert"><div class="sect-head"><strong>觸發條件</strong><span class="sortlab" id="hAlertDate">—</span></div>
       <div class="card" id="hAlerts"></div></section>
     <section class="section full" data-seg="list"><div class="sect-head"><strong>完整持股清單</strong><span class="sortlab" id="holdingsSortLabel">—</span></div>
@@ -627,15 +627,15 @@ const nfmt=(v,dec)=>(v>0?"+":v<0?"−":"")+Math.abs(v).toLocaleString("zh-TW",{m
 function hbarSvg(rows,o={}){
   if(!rows.length) return `<div class="empty">尚無資料。</div>`;
   const unit=o.unit??"%", dec=o.dec??1, marks=o.marks||[], W=340, LW=86, R=W-6, rh=26, top=marks.length?20:6;
-  const vs=rows.map(r=>r.v).concat(marks.map(m=>m.v),[0]); let mn=Math.min(...vs), mx=Math.max(...vs);
+  const cap=o.cap, dv=v=>cap!=null?Math.max(-cap,Math.min(cap,v)):v; const vs=rows.map(r=>dv(r.v)).concat(marks.map(m=>m.v),[0]); let mn=Math.min(...vs), mx=Math.max(...vs);
   const tw=Math.max(...rows.map(r=>(nfmt(r.v,dec)+unit).length))*6.4+8; const lft=LW+(mn<0?tw:4), rgt=R-(mx>0?tw:4);
   const X=v=>lft+(v-mn)/((mx-mn)||1)*(rgt-lft), H=top+rows.length*rh+4;
   let g=`<line x1="${X(0)}" y1="${top-4}" x2="${X(0)}" y2="${H-2}" stroke="#b9cfcb" stroke-width="1"/>`;
   marks.forEach(m=>{ g+=`<line x1="${X(m.v)}" y1="${top-4}" x2="${X(m.v)}" y2="${H-2}" stroke="${m.c}" stroke-width="1.2" stroke-dasharray="4 3"/><text x="${X(m.v)}" y="11" font-size="10" fill="${m.c}" text-anchor="middle">${esc(m.t)}</text>`; });
-  rows.forEach((r,i)=>{ const y=top+i*rh, x0=X(Math.min(0,r.v)), w=Math.max(1.5,Math.abs(X(r.v)-X(0))), c=sgnC(r.v), pos=r.v>=0;
-    const tx=pos?X(r.v)+4:X(r.v)-4;
+  rows.forEach((r,i)=>{ const d=dv(r.v), y=top+i*rh, x0=X(Math.min(0,d)), w=Math.max(1.5,Math.abs(X(d)-X(0))), c=sgnC(r.v), pos=r.v>=0;
+    const tx=pos?X(d)+4:X(d)-4;
     g+=`<g ${r.code?`data-code="${esc(r.code)}" style="cursor:pointer"`:""}><rect x="0" y="${y}" width="${W}" height="${rh}" fill="transparent"/><text x="${LW-6}" y="${y+16}" font-size="11.5" fill="#183633" text-anchor="end">${esc(short(r.label,6))}</text>
-      <rect x="${x0}" y="${y+6}" width="${w}" height="14" rx="3" fill="${c}" opacity=".88"/><text x="${tx}" y="${y+17}" font-size="11" font-weight="700" fill="${c}" text-anchor="${pos?"start":"end"}">${nfmt(r.v,dec)}${unit}</text></g>`; });
+      <rect x="${x0}" y="${y+6}" width="${w}" height="14" rx="3" fill="${c}" opacity=".88"/><text x="${tx}" y="${y+17}" font-size="11" font-weight="700" fill="${c}" text-anchor="${pos?"start":"end"}">${d!==r.v?(pos?"» ":""):""}${nfmt(r.v,dec)}${unit}${d!==r.v&&!pos?" «":""}</text></g>`; });
   return `<svg class="viz" viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`;
 }
 /* 甜甜圈：segs [{v,c,t,hf}]，點扇形可篩選（data-hf） */
@@ -708,7 +708,8 @@ function pnlViz(r,withMarks){ if(!state.showAmt) state.pnlMode="pct"; if(amtMode
   const t=thGet(); const marks=withMarks?[{v:t.sl,c:C_DN,t:`停損 ${t.sl}%`},{v:t.tp,c:C_UP,t:`停利 +${t.tp}%`}]:[];
   if(!rows.length) return `<div class="empty">尚無成本資料。</div>`;
   const hi=rows[0], lo=rows[rows.length-1], below=r.filter(x=>x.pnlPct!=null&&x.pnlPct<=thOf(x.stock_code).sl).length;
-  return pnlToggle()+hbarSvg(rows,{marks})+vizFoot(`最高 ${short(hi.label,6)} ${nfmt(hi.v,1)}%，最低 ${short(lo.label,6)} ${nfmt(lo.v,1)}%${below?`；${below} 檔已低於停損線`:""}。`,tradeDate()); }
+  const capped=rows.some(x=>Math.abs(x.v)>100);
+  return pnlToggle()+hbarSvg(rows,{marks,cap:100})+(capped?`<div class="vlegend"><span>» 損益超過 100% 的長條截斷顯示，數字為實際值。</span></div>`:"")+vizFoot(`最高 ${short(hi.label,6)} ${nfmt(hi.v,1)}%，最低 ${short(lo.label,6)} ${nfmt(lo.v,1)}%${below?`；${below} 檔已低於停損線`:""}。`,tradeDate()); }
 /* 佔比甜甜圈（台股各檔市值比重；只畫 %，不畫金額） */
 const PAL=["#234c72","#35a18c","#d8a644","#8d6cc7","#e07a5f","#5b8fb9","#9aaba7"];
 function shareViz(r){ const L=r.filter(x=>x.value).sort((a,b)=>b.value-a.value); const top=L.slice(0,6), rest=L.slice(6).reduce((s,x)=>s+x.value,0);
@@ -771,16 +772,24 @@ document.addEventListener("click",e=>{ const a=e.target.closest("[data-hfa]"); i
   const h=e.target.closest("[data-hf]"); if(!h) return; state.hFilter=h.dataset.hf; lsSet("zh_hFilter",state.hFilter); state.seg.holdings="list"; lsSet("zh_seg",state.seg); showPage("holdings"); renderHoldings(); window.scrollTo(0,0); });
 
 /* ===== 持股（v21：成本與損益） ===== */
-const SORTN={pnlPct:"損益%",pct:"漲跌%",share:"佔比",value:"市值"};
+const SORTN={light:"燈號",pnlPct:"損益%",pct:"漲跌%",share:"佔比",value:"市值"};
+/* 燈號分數：籌碼燈＋趨勢燈（偏多 +1、中性 0、偏空 −1），同分再比強弱：近 5 日法人合計÷20 日均量、收盤偏離月線%；資料不足排最後 */
+function lightScore(m){
+  if(!m||!m.chipL||!m.trendL) return null; const v={r:1,y:0,g:-1};
+  const a=v[m.chipL.k], b=v[m.trendL.k]; if(a==null&&b==null) return null;
+  const inst=m.a5!=null&&m.vol20>0?Math.max(-1,Math.min(1,m.a5/(m.vol20*5))):0;
+  const dev=m.ma20>0&&m.close!=null?Math.max(-1,Math.min(1,(m.close-m.ma20)/m.ma20*5)):0;
+  return ((a??0)+(b??0))*10+inst*3+dev*2;
+}
 const HF=[["all","全部"],["loss","虧損"],["gain","獲利"],["gg","雙綠"],["alert","觸發提醒"]];
-function sortTw(r){ const {key,dir}=state.sortH; const v=x=>x[key]??-Infinity; return [...r].sort((a,b)=>dir*((v(b)>v(a))-(v(b)<v(a)))); }
+function sortTw(r){ const {key,dir}=state.sortH; const v=x=>{ const k=key==="light"?lightScore(x.m):x[key]; return k??(dir>0?-Infinity:Infinity); }; return [...r].sort((a,b)=>dir*((v(b)>v(a))-(v(b)<v(a)))); }
 function renderTwHead(){
   if(!SORTN[state.sortH.key]) state.sortH={key:"pnlPct",dir:1};
   const {key,dir}=state.sortH; const a=k=>k===key?(dir>0?" ▼":" ▲"):" ▼▲";
-  $("twHead").innerHTML=`<span>名稱 代號</span><span class="r${key==="pct"?" on":""}" data-sort="pct">現價${a("pct")}</span><span class="r${key==="pnlPct"?" on":""}" data-sort="pnlPct">損益%${a("pnlPct")}</span><span class="r">燈號</span>`;
+  $("twHead").innerHTML=`<span>名稱 代號</span><span class="r${key==="pct"?" on":""}" data-sort="pct">現價${a("pct")}</span><span class="r${key==="pnlPct"?" on":""}" data-sort="pnlPct">損益%${a("pnlPct")}</span><span class="r${key==="light"?" on":""}" data-sort="light">燈號${key==="light"?(dir>0?" 多▼":" 空▲"):" ▼▲"}</span>`;
   $("holdingsSortLabel").innerHTML=`依${SORTN[key]} <b>${dir>0?"▼":"▲"}</b>`;
   $("twHead").querySelectorAll("[data-sort]").forEach(el=>el.onclick=()=>{ const k=el.dataset.sort; state.sortH={key:k,dir:k===state.sortH.key?-state.sortH.dir:1}; lsSet("zh_sortH",state.sortH); renderHoldings(); });
-  $("hSortBtns").innerHTML=Object.entries(SORTN).map(([k,n])=>`<button data-sk="${k}" class="${k===key?"on":""}">${n}${k===key?(dir>0?" ▼":" ▲"):""}</button>`).join("");
+  $("hSortBtns").innerHTML=Object.entries(SORTN).map(([k,n])=>`<button data-sk="${k}" class="${k===key?"on":""}">${k==="light"?(k===key?(dir>0?"燈號：偏多在上 ▼":"燈號：偏空在上 ▲"):"燈號 ▼▲"):n+(k===key?(dir>0?" ▼":" ▲"):"")}</button>`).join("");
   $("hSortBtns").querySelectorAll("[data-sk]").forEach(b=>b.onclick=()=>{ const k=b.dataset.sk; state.sortH={key:k,dir:k===state.sortH.key?-state.sortH.dir:1}; lsSet("zh_sortH",state.sortH); renderHoldings(); });
 }
 function twRowHtml(x){
