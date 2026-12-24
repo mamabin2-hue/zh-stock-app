@@ -464,8 +464,11 @@ function chipLight(m){
 /* 趨勢燈：站上月線且月線上彎 → 偏多；跌破月線且月線下彎 → 偏空；其餘中性 */
 function trendLight(m){
   if(m.ma20==null||m.slope==null||m.close==null) return {k:"n",t:"資料不足",why:"收盤資料不足 25 個交易日，無法計算月線方向。"};
+  /* 盤中改用即時成交價判斷（證交所基本市況，約 5 秒更新）；收盤後回到盤後收盤價 */
+  let px=m.close, lbl="收盤"; try{ const q=state.quotes[m.code]; if(isLive()&&q&&q.price!=null&&q.date===todayYmd()){ px=q.price; lbl="盤中現價"; } }catch(_){}
+  m={...m,close:px};
   const pos=m.close>=m.ma20?"之上":"之下", dir=m.slope>0?"上彎":m.slope<0?"下彎":"走平";
-  const why=`收盤 ${fmt2(m.close)} 在月線 ${fmt2(m.ma20)} ${pos}；月線較 5 日前${dir}（${m.slope>=0?"+":""}${fmt2(m.slope)}）。`;
+  const why=`${lbl} ${fmt2(m.close)} 在月線 ${fmt2(m.ma20)} ${pos}；月線較 5 日前${dir}（${m.slope>=0?"+":""}${fmt2(m.slope)}）。`;
   if(m.close>=m.ma20&&m.slope>0) return {k:"r",t:"偏多",why};
   if(m.close<m.ma20&&m.slope<0) return {k:"g",t:"偏空",why};
   return {k:"y",t:"中性",why};
@@ -887,7 +890,8 @@ const PER={d1:1,d5:5,d20:20};
 function rankList(period,who,side){
   const R=state.mkt.rank; if(!R) return null;
   const pick=(...ps)=>{ for(const p of ps){ let o=R; for(const k of p){ o=o&&o[k]; } if(Array.isArray(o)) return o; } return null; };
-  const L=pick([period,who,side],[who,period,side],[`${who}_${period}_${side}`],[period,side,who]);
+  const W2={all:"total",f:"foreign",t:"trust",total:"total",foreign:"foreign",trust:"trust"}[who]||who; const P2=String(period).replace(/^d(\d+)$/,"$1d");
+  const L=pick([`${W2}_${P2}_${side}`],[period,who,side],[who,period,side],[`${who}_${period}_${side}`],[period,side,who]);
   return L?L.map(x=>({stock_code:String(x.code||x.stock_code),name:x.name||"",v:x.v??x.lots??x["張數"]??null,pct:x.pct??null})):null;
 }
 function chipVal(m,period,who){ if(!m) return null; const n=period.slice(1); const k={all:"a",f:"f",t:"t"}[who]+n; return m[k]??null; }
