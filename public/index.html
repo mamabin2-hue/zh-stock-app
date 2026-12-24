@@ -427,7 +427,7 @@ function streak(a){ let n=0; for(let i=a.length-1;i>=0;i--){ const v=a[i]; if(v=
 /* 個股指標：全部由同一份資料檔計算；off＝往前退幾日（用來比對「燈號今日轉變」） */
 function metrics(code,off){
   const S=mktOf(code); if(!S) return null; off=off||0;
-  const days=off?S.days.slice(0,-off):S.days; if(days.length<2) return null;
+  const days=(off?S.days.slice(0,-off):S.days).filter(d=>d.c!=null&&d.c>0); if(days.length<2) return null;
   const C=days.map(d=>d.c).filter(v=>v!=null);
   const F=days.map(d=>d.f), T=days.map(d=>d.t), D=days.map(d=>d.dl);
   const A=days.map(d=>d.f==null&&d.t==null&&d.dl==null?null:(d.f||0)+(d.t||0)+(d.dl||0));
@@ -980,7 +980,7 @@ function renderSettings(){
   $("setPkBtn").textContent=pkHintOn()?"重新設定 Face ID":"啟用 Face ID";
   const t=thGet(); if(document.activeElement!==$("gSl")) $("gSl").value=t.sl; if(document.activeElement!==$("gTp")) $("gTp").value=t.tp;
 }
-$("gThSave").onclick=()=>{ const sl=parseFloat($("gSl").value), tp=parseFloat($("gTp").value); if(!(sl<0)||!(tp>0)){ toast("停損請填負數、停利請填正數。"); return; } const t=thGet(); t.sl=sl; t.tp=tp; thSet(t); toast("已儲存停損／停利預設。"); renderAll(); };
+$("gThSave").onclick=()=>{ const sl=parseFloat($("gSl").value), tp=parseFloat($("gTp").value); if(!(Number.isFinite(sl)&&sl<0&&sl>-100)||!(Number.isFinite(tp)&&tp>0&&tp<1000)){ toast("停損請填負數、停利請填正數。"); return; } const t=thGet(); t.sl=sl; t.tp=tp; thSet(t); toast("已儲存停損／停利預設。"); renderAll(); };
 $("setPkBtn").onclick=()=>registerPasskey();
 $("setPwBtn").onclick=()=>setPassword();
 $("logoutBtn").onclick=()=>logout();
@@ -1011,8 +1011,8 @@ function renderDetail(){
   /* 成本分析 */
   let cost="";
   if(x.mine){ const th=thOf(code); const ref=[["我的成本",x.avg_cost],["月線（20 日均價）",m&&m.ma20],["季線（60 日均價）",m&&m.ma60],["法人估計成本",m&&m.instCost]];
-    const rows=ref.map(([n,v])=>`<tr><th>${n}</th><td>${v!=null?fmt2(v):"—"}</td><td class="${v!=null&&x.price!=null?pctCls(x.price-v):""}">${v!=null&&x.price!=null?((x.price-v)/v*100>=0?"+":"")+((x.price-v)/v*100).toFixed(1)+"%":"—"}</td></tr>`).join("");
-    const pc=x.avg_cost&&x.price!=null?(x.price-x.avg_cost)/x.avg_cost*100:null, pi=m&&m.instCost&&x.price!=null?(x.price-m.instCost)/m.instCost*100:null;
+    const rows=ref.map(([n,v])=>`<tr><th>${n}</th><td>${v!=null?fmt2(v):"—"}</td><td class="${v>0&&x.price!=null?pctCls(x.price-v):""}">${v>0&&x.price!=null?((x.price-v)/v*100>=0?"+":"")+((x.price-v)/v*100).toFixed(1)+"%":"—"}</td></tr>`).join("");
+    const pc=x.avg_cost>0&&x.price!=null?(x.price-x.avg_cost)/x.avg_cost*100:null, pi=m&&m.instCost&&x.price!=null?(x.price-m.instCost)/m.instCost*100:null;
     const sent=pc==null?"現價或成本待載入。":`現價${pc>=0?"高於":"低於"}你的成本 ${Math.abs(pc).toFixed(1)}%${pi!=null?`，${pi>=0?"高於":"低於"}法人估計成本 ${Math.abs(pi).toFixed(1)}%`:""}${m&&m.ma20!=null?`，位於月線${x.price>=m.ma20?"之上":"之下"}`:""}。`;
     const slP=x.avg_cost?x.avg_cost*(1+th.sl/100):null, tpP=x.avg_cost?x.avg_cost*(1+th.tp/100):null;
     const ruler=priceRulerSvg([{t:"停損",v:slP,c:C_DN},{t:"成本",v:x.avg_cost,c:"#2f5fa8"},{t:"月線",v:m&&m.ma20,c:"#b8860b"},{t:"季線",v:m&&m.ma60,c:"#8a5a00"},{t:"法人",v:m&&m.instCost,c:"#7d5fb2"},{t:"停利",v:tpP,c:C_UP},{t:"現價",v:x.price,c:"#183633",now:true}],x.price,x.avg_cost);
@@ -1045,7 +1045,7 @@ function renderDetail(){
     <div class="switch full" id="dTabs">${tabs.map(([k,n])=>`<button data-t="${k}">${n}</button>`).join("")}</div>
     <section class="section full"><div class="card"><div class="setrow">${tab==="cost"?cost:tab==="chips"?chips:tab==="fund"?fund:simple}</div></div></section><div class="note full">規則試算與公開資料整理，僅供參考，非投資建議。</div>`;
   $("dTabs").querySelectorAll("button").forEach(b=>{ b.classList.toggle("on",b.dataset.t===tab); b.onclick=()=>{ state.detailTab=b.dataset.t; renderDetail(); drawDetailChart(); }; });
-  if($("thSave")) $("thSave").onclick=()=>{ const sl=parseFloat($("thSl").value), tp=parseFloat($("thTp").value); if(!(sl<0)||!(tp>0)){ toast("停損請填負數、停利請填正數。"); return; } const t=thGet(); t.per=t.per||{}; t.per[code]={sl,tp}; thSet(t); toast("已儲存本檔停損／停利線。"); renderAll(); };
+  if($("thSave")) $("thSave").onclick=()=>{ const sl=parseFloat($("thSl").value), tp=parseFloat($("thTp").value); if(!(Number.isFinite(sl)&&sl<0&&sl>-100)||!(Number.isFinite(tp)&&tp>0&&tp<1000)){ toast("停損請填負數、停利請填正數。"); return; } const t=thGet(); t.per=t.per||{}; t.per[code]={sl,tp}; thSet(t); toast("已儲存本檔停損／停利線。"); renderAll(); };
   if($("thReset")) $("thReset").onclick=()=>{ const t=thGet(); if(t.per) delete t.per[code]; thSet(t); toast("已改回全域預設。"); renderAll(); };
 }
 function drawDetailChart(){
