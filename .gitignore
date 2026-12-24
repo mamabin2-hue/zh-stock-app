@@ -1,3 +1,6 @@
 src/worker.js
 node_modules/
 .wrangler/
+_工具/快取/
+_工具/日誌/
+public/data/
