@@ -631,7 +631,7 @@ function hbarSvg(rows,o={}){
   const tw=Math.max(...rows.map(r=>(nfmt(r.v,dec)+unit).length))*6.4+8; const lft=LW+(mn<0?tw:4), rgt=R-(mx>0?tw:4);
   const X=v=>lft+(v-mn)/((mx-mn)||1)*(rgt-lft), H=top+rows.length*rh+4;
   let g=`<line x1="${X(0)}" y1="${top-4}" x2="${X(0)}" y2="${H-2}" stroke="#b9cfcb" stroke-width="1"/>`;
-  marks.forEach(m=>{ g+=`<line x1="${X(m.v)}" y1="${top-4}" x2="${X(m.v)}" y2="${H-2}" stroke="${m.c}" stroke-width="1.2" stroke-dasharray="4 3"/><text x="${X(m.v)}" y="11" font-size="10" fill="${m.c}" text-anchor="middle">${esc(m.t)}</text>`; });
+  marks.forEach(m=>{ g+=`<line x1="${X(m.v)}" y1="${top-4}" x2="${X(m.v)}" y2="${H-2}" stroke="${m.c}" stroke-width="1.2" stroke-dasharray="4 3"/><text x="${X(m.v)+(m.v<0?-3:m.v>0?3:0)}" y="11" font-size="10" fill="${m.c}" text-anchor="${m.v<0?"end":m.v>0?"start":"middle"}">${esc(m.t)}</text>`; });
   rows.forEach((r,i)=>{ const d=dv(r.v), y=top+i*rh, x0=X(Math.min(0,d)), w=Math.max(1.5,Math.abs(X(d)-X(0))), c=sgnC(r.v), pos=r.v>=0;
     const tx=pos?X(d)+4:X(d)-4;
     g+=`<g ${r.code?`data-code="${esc(r.code)}" style="cursor:pointer"`:""}><rect x="0" y="${y}" width="${W}" height="${rh}" fill="transparent"/><text x="${LW-6}" y="${y+16}" font-size="11.5" fill="#183633" text-anchor="end">${esc(short(r.label,6))}</text>
