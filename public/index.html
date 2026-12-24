@@ -358,7 +358,7 @@ async function verifyIdentity(){
   if(pkSupported()&&pkHintOn()){
     try{ const {data,error}=await sb.auth.signInWithPasskey(); if(error) throw error;
       const u=(data&&(data.user||(data.session&&data.session.user)))||((await sb.auth.getUser()).data||{}).user;
-      if(u&&u.id===uid) return true; toast("驗證帳號與目前登入者不同，金額維持隱藏。"); return false;
+      if(u&&u.id===uid) return true; alert("驗證的 Face ID 不屬於目前登入的帳號。為保護資料，系統將登出，請重新登入。"); try{ sessionStorage.setItem(PK_OUT,"1"); await sb.auth.signOut(); }catch(_){} location.reload(); return false;
     }catch(e){ toast(passkeyErrZh(e)+"（金額維持隱藏）"); return false; }
   }
   const pw=prompt("請輸入登入密碼以顯示金額"); if(!pw) return false;
