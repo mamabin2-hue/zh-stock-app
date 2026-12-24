@@ -1026,7 +1026,7 @@ function renderDetail(){
       <div class="subline">損益達此門檻時，總覽「今日待留意」會列出。僅存於本裝置。</div></div>`; }
   /* 籌碼 */
   const chips=m?`<b>三大法人（張）</b>${instTable(m)}
-    <canvas class="chart" id="chipChart" style="height:170px;margin-top:8px"></canvas><div class="subline">近 20 日每日買賣超：紅＝外資、橘＝投信（向上為買超）；黑線＝收盤價。</div>
+    <canvas class="chart" id="chipChart" style="height:170px;margin-top:8px"></canvas><div class="subline">近 20 日每日買賣超：深藍＝外資、橘＝投信（向上為買超、向下為賣超）；黑線＝收盤價。</div>
     <div class="detail3"><div>融資餘額<b>${m.mb!=null?fmt(m.mb)+" 張":"—"}</b><small>${m.mbChg!=null?"5 日 "+(m.mbChg>=0?"+":"")+m.mbChg.toFixed(1)+"%":""}</small></div><div>融券餘額<b>${m.ss!=null?fmt(m.ss)+" 張":"—"}</b><small>券資比 ${m.ssr!=null?m.ssr.toFixed(1)+"%":"—"}</small></div><div>外資持股比率<b>${m.fr!=null?m.fr.toFixed(2)+"%":"—"}</b><small>${m.frChg!=null?"20 日 "+(m.frChg>=0?"+":"")+m.frChg.toFixed(2)+" 個百分點":""}</small></div></div>
     <div class="detail3"><div>今日成交量<b>${m.vol!=null?fmt(m.vol)+" 張":"—"}</b></div><div>20 日均量<b>${m.vol20!=null?fmt(m.vol20)+" 張":"—"}</b></div><div>量能倍數<b>${m.volR!=null?m.volR.toFixed(2)+" 倍":"—"}</b></div></div>
     <div class="subline">資料日 ${ymd(m.date)}（證交所／櫃買中心盤後公布）。券資比＝融券餘額 ÷ 融資餘額。</div>`:`<b>籌碼</b>${pend}`;
@@ -1070,8 +1070,8 @@ function drawChipChart(){
   const mid=Hh*0.55, sc=(Hh*0.42)/mxA, bw=(W-24)/n*0.7, X=i=>12+(i+0.5)*(W-24)/n;
   ctx.strokeStyle="#d5e7e3"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(12,mid); ctx.lineTo(W-12,mid); ctx.stroke();
   D.forEach((d,i)=>{ const f=d.f||0, t=d.t||0;
-    ctx.fillStyle="#e0524f"; ctx.fillRect(X(i)-bw/2, f>=0?mid-f*sc:mid, bw/2, Math.abs(f)*sc);
-    ctx.fillStyle="#e8a13a"; ctx.fillRect(X(i), t>=0?mid-t*sc:mid, bw/2, Math.abs(t)*sc); });
+    ctx.fillStyle=C_F; ctx.fillRect(X(i)-bw/2, f>=0?mid-f*sc:mid, bw/2, Math.abs(f)*sc);
+    ctx.fillStyle=C_T; ctx.fillRect(X(i), t>=0?mid-t*sc:mid, bw/2, Math.abs(t)*sc); });
   const C=D.map(d=>d.c).filter(v=>v!=null); if(C.length>1){ const mn=Math.min(...C), mx=Math.max(...C), sp=(mx-mn)||1; const Y=v=>12+(1-(v-mn)/sp)*(Hh*0.4);
     ctx.strokeStyle="#183633"; ctx.lineWidth=3; ctx.beginPath(); D.forEach((d,i)=>{ if(d.c==null) return; i?ctx.lineTo(X(i),Y(d.c)):ctx.moveTo(X(i),Y(d.c)); }); ctx.stroke(); }
   ctx.fillStyle="#52736e"; ctx.font="22px sans-serif"; ctx.fillText(ymd(D[0].d),12,Hh-6); ctx.textAlign="right"; ctx.fillText(ymd(D[n-1].d),W-12,Hh-6); ctx.textAlign="left";
