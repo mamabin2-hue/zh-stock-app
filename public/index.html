@@ -436,6 +436,7 @@ function trendLight(m){
   return {k:"y",t:"中性",why};
 }
 const stTxt=n=>n>0?`連買 ${n} 日`:n<0?`連賣 ${-n} 日`:"當日無買賣超";
+const stHtml=n=>`<span style="font-weight:700;color:${n>0?"#c81e1e":n<0?"#0d7a44":"#7d8f8b"}">${stTxt(n)}</span>`;
 const lotsS=v=>v==null||isNaN(v)?"—":(v>0?"+":v<0?"−":"")+Math.abs(Math.round(v)).toLocaleString("zh-TW")+" 張";
 const LNAME={r:"偏多",y:"中性",g:"偏空",n:"資料不足"};
 function lightChip(L,kind,code){ if(!L) return `<span class="chip n">${kind}・待更新</span>`;
@@ -761,7 +762,7 @@ function renderChips(){
   $("chipLabel").innerHTML=`${WHO[c.who]}・${per} <b>${c.side==="sell"?"▲":"▼"}</b>`;
   $("chipHead").innerHTML=`<span>名稱 代號</span><span class="r on">${WHO[c.who]}${per}</span><span class="r">漲跌%</span>`;
   const mx=Math.max(...L.map(x=>Math.abs(x.v||0)),1); const open=state.chip.open;
-  $("chipRows").innerHTML=L.length?L.map(x=>{ const m=x.m||metrics(x.stock_code); return `<div class="frow" data-chip="${esc(x.stock_code)}"><div class="g3"><div class="sname">${esc(x.name)}<small>${esc(x.stock_code)}${m?"・"+stTxt(c.who==="t"?m.tS:c.who==="f"?m.fS:m.aS):""}</small></div>
+  $("chipRows").innerHTML=L.length?L.map(x=>{ const m=x.m||metrics(x.stock_code); return `<div class="frow" data-chip="${esc(x.stock_code)}"><div class="g3"><div class="sname">${esc(x.name)}<small>${esc(x.stock_code)}${m?"・"+stHtml(c.who==="t"?m.tS:c.who==="f"?m.fS:m.aS):""}</small></div>
     <div class="r ${pctCls(x.v)}" style="font-weight:750">${lots(x.v)}</div><div class="pct ${pctCls(x.pct)}">${fmtPct(x.pct)}</div></div>
     <div class="flowbar"><i style="width:${Math.max(2,Math.abs(x.v||0)/mx*100)}%;background:${(x.v||0)>=0?"#FF4D4F":"#22C55E"}"></i></div>
     ${open===x.stock_code?(m?instTable(m)+`<div class="detail3"><div>融資餘額<b>${m.mb!=null?fmt(m.mb)+" 張":"—"}</b><small>${m.mbChg!=null?"5 日 "+(m.mbChg>=0?"+":"")+m.mbChg.toFixed(1)+"%":""}</small></div><div>融券餘額<b>${m.ss!=null?fmt(m.ss)+" 張":"—"}</b><small>券資比 ${m.ssr!=null?m.ssr.toFixed(1)+"%":"—"}</small></div><div>外資持股<b>${m.fr!=null?m.fr.toFixed(2)+"%":"—"}</b><small>${m.frChg!=null?"20 日 "+(m.frChg>=0?"+":"")+m.frChg.toFixed(2)+" 個百分點":""}</small></div></div>`
@@ -775,10 +776,10 @@ function renderChips(){
 function instTable(m){
   const cell=v=>`<td class="${pctCls(v)}">${lotsS(v)}</td>`;
   return `<table class="itab"><tr><th></th><th>當日</th><th>近 5 日</th><th>近 20 日</th><th>連續</th></tr>
-    <tr><th>外資</th>${cell(m.f1)}${cell(m.f5)}${cell(m.f20)}<td>${stTxt(m.fS)}</td></tr>
-    <tr><th>投信</th>${cell(m.t1)}${cell(m.t5)}${cell(m.t20)}<td>${stTxt(m.tS)}</td></tr>
-    <tr><th>自營</th>${cell(m.d1)}${cell(m.d5)}${cell(m.d20)}<td>${stTxt(m.dS)}</td></tr>
-    <tr class="sum"><th>合計</th>${cell(m.a1)}${cell(m.a5)}${cell(m.a20)}<td>${stTxt(m.aS)}</td></tr></table>`;
+    <tr><th>外資</th>${cell(m.f1)}${cell(m.f5)}${cell(m.f20)}<td>${stHtml(m.fS)}</td></tr>
+    <tr><th>投信</th>${cell(m.t1)}${cell(m.t5)}${cell(m.t20)}<td>${stHtml(m.tS)}</td></tr>
+    <tr><th>自營</th>${cell(m.d1)}${cell(m.d5)}${cell(m.d20)}<td>${stHtml(m.dS)}</td></tr>
+    <tr class="sum"><th>合計</th>${cell(m.a1)}${cell(m.a5)}${cell(m.a20)}<td>${stHtml(m.aS)}</td></tr></table>`;
 }
 /* 專家判讀（規則句，最多 3 句，皆附數字） */
 function expertLines(m){
