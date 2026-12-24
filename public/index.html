@@ -634,7 +634,7 @@ function hbarSvg(rows,o={}){
   marks.forEach(m=>{ g+=`<line x1="${X(m.v)}" y1="${top-4}" x2="${X(m.v)}" y2="${H-2}" stroke="${m.c}" stroke-width="1.2" stroke-dasharray="4 3"/><text x="${X(m.v)}" y="11" font-size="10" fill="${m.c}" text-anchor="middle">${esc(m.t)}</text>`; });
   rows.forEach((r,i)=>{ const y=top+i*rh, x0=X(Math.min(0,r.v)), w=Math.max(1.5,Math.abs(X(r.v)-X(0))), c=sgnC(r.v), pos=r.v>=0;
     const tx=pos?X(r.v)+4:X(r.v)-4;
-    g+=`<g ${r.code?`data-code="${esc(r.code)}" style="cursor:pointer"`:""}><rect x="0" y="${y}" width="${W}" height="${rh}" fill="transparent"/><text x="${LW-6}" y="${y+16}" font-size="11.5" fill="#183633" text-anchor="end">${esc(short(r.label,7))}</text>
+    g+=`<g ${r.code?`data-code="${esc(r.code)}" style="cursor:pointer"`:""}><rect x="0" y="${y}" width="${W}" height="${rh}" fill="transparent"/><text x="${LW-6}" y="${y+16}" font-size="11.5" fill="#183633" text-anchor="end">${esc(short(r.label,6))}</text>
       <rect x="${x0}" y="${y+6}" width="${w}" height="14" rx="3" fill="${c}" opacity=".88"/><text x="${tx}" y="${y+17}" font-size="11" font-weight="700" fill="${c}" text-anchor="${pos?"start":"end"}">${nfmt(r.v,dec)}${unit}</text></g>`; });
   return `<svg class="viz" viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`;
 }
