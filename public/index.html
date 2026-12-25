@@ -539,6 +539,13 @@ document.addEventListener("click",e=>{
   const d=e.target.closest("[data-code]"); if(d && !e.target.closest("[data-sort]")){ openDetail(d.dataset.code); }
 });
 $("backBtn").onclick=()=>showPage(state.prevPage||"holdings");
+/* 滑動返回：個股頁從畫面左緣往右滑（iPhone 主畫面 App 沒有瀏覽器的返回手勢），或在任何位置明顯往右滑，都回上一頁 */
+(function(){ let sx=0,sy=0,st=0,on=false,onViz=false;
+  document.addEventListener("touchstart",e=>{ if(state.page!=="detail"||e.touches.length!==1){ on=false; return; } const t=e.touches[0]; sx=t.clientX; sy=t.clientY; st=Date.now(); on=!e.target.closest("input,textarea,select,.hscroll"); onViz=!!e.target.closest("svg,canvas,table"); },{passive:true});
+  document.addEventListener("touchend",e=>{ if(!on) return; on=false; const t=e.changedTouches[0], dx=t.clientX-sx, dy=Math.abs(t.clientY-sy), dt=Date.now()-st;
+    const edge=sx<40&&dx>60, swipe=!onViz&&dx>110&&dy<60&&dt<700;
+    if((edge||swipe)&&dy<dx*0.6) $("backBtn").click(); },{passive:true});
+})();
 
 /* ===== 金額隱藏：預設隱藏；顯示前以 Face ID（或密碼）驗證；1 分鐘或離開畫面自動隱藏 ===== */
 const EYE_ON='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5Z"/><circle cx="10" cy="10" r="2"/></svg>';
@@ -1104,7 +1111,7 @@ async function enterApp(){
   $("loginView").style.display="none";
   $("appView").style.display="block";
   buildNav(); setShowAmt(false); showPage("overview");
-  if(!state.demo){ await loadData(); recordLogin(); pkAfterLogin(); }
+  if(!state.demo){ await loadData(); appLoaded=true; recordLogin(); pkAfterLogin(); }
   renderAll();
   startQuotes();
   loadMarketData();
@@ -1186,15 +1193,15 @@ async function pkSignIn(auto){
   if(!pkSupported()){ loginMsg("這個瀏覽器不支援 Face ID 登入，請改用 Email 登入。"); $("emailBox").style.display="block"; return; }
   pkBusy=true;
   try{
-    const {error}=await sb.auth.signInWithPasskey();
+    const {data:pkData,error}=await sb.auth.signInWithPasskey();
     if(error) throw error;
-    pkSetHint(); try{ sessionStorage.removeItem(PK_OUT); }catch(_){}
+    pkSetHint(); await unlockAfterAuth(pkData); try{ sessionStorage.removeItem(PK_OUT); }catch(_){}
   }catch(e){ if(!auto) loginMsg(passkeyErrZh(e)); }
   finally{ pkBusy=false; }
 }
 function pkAutoLogin(){
   try{
-    if(pkAutoTried||pkBusy||state.user) return;
+    if(pkAutoTried||pkBusy||(state.user&&!appLocked)) return;
     if(sessionStorage.getItem(PK_OUT)==="1") return;
     if(!pkSupported()||!pkHintOn()) return;
     if($("loginView").style.display==="none") return;
@@ -1212,10 +1219,10 @@ let pkHiddenAt=0;
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="hidden"){ if(!pkBusy) pkHiddenAt=performance.now(); return; }
   if(!pkHiddenAt) return; const away=performance.now()-pkHiddenAt; pkHiddenAt=0;
-  if(away<1500||pkBusy||state.user) return; pkAutoTried=false; setTimeout(pkAutoLogin,300);
+  if(away<1500||pkBusy||(state.user&&!appLocked)) return; pkAutoTried=false; setTimeout(pkAutoLogin,300);
 });
 $("passkeyBtn").onclick=()=>pkSignIn(false);
-$("emailLoginBtn").onclick=async()=>{ const email=$("email").value.trim(),password=$("password").value; if(!email||!password){loginMsg("請輸入 Email 與密碼。");return;} const {error}=await sb.auth.signInWithPassword({email,password}); if(error)loginMsg(authErrZh(error)); };
+$("emailLoginBtn").onclick=async()=>{ const email=$("email").value.trim(),password=$("password").value; if(!email||!password){loginMsg("請輸入 Email 與密碼。");return;} const {data:pwData,error}=await sb.auth.signInWithPassword({email,password}); if(error){ loginMsg(authErrZh(error)); return; } await unlockAfterAuth(pwData); };
 $("magicBtn").onclick=async()=>{
   if(!sb){ loginMsg("登入設定尚未完成，先以介面預覽模式開啟。"); enterDemo(); return; }
   const email=$("email").value.trim();
@@ -1407,15 +1414,39 @@ function startQuotes(){
   quoteTimer=setInterval(()=>{ if(!document.hidden) fetchQuotes(); },5000);
 }
 
+/* ===== App 鎖定（比照雲端會計 v2.295.93：打開 App 就叫出 Face ID）=====
+   登入狀態會保留，但這台啟用過 Face ID 時：冷啟動、或離開畫面超過 5 分鐘再回來，先鎖住畫面並自動叫出 Face ID；
+   驗證成功才顯示資料。自動那次失敗不顯示錯誤，留「以 Face ID 登入」按鈕，也可改用 Email 登入。 */
+let appLocked=false, appHiddenAt=0, appLoaded=false;
+const LOCK_AFTER_MS=5*60*1000;
+function lockNeeded(){ return !state.demo&&pkSupported()&&pkHintOn(); }
+function lockApp(){
+  appLocked=true; $("appView").style.display="none"; $("loginView").style.display="";
+  loginMsg("請以 Face ID 解鎖。"); pkAutoTried=false; pkAutoLogin.waited=false; pkAutoLogin();
+}
+async function unlockAfterAuth(d){ if(!appLocked) return; const u=(d&&(d.user||(d.session&&d.session.user)))||((await sb.auth.getUser()).data||{}).user; if(u) unlockApp(u); }
+function unlockApp(user){
+  const same=state.user&&user&&state.user.id===user.id; appLocked=false; state.user=user;
+  if(same&&appLoaded){ $("loginView").style.display="none"; $("appView").style.display="block"; setShowAmt(false); loginMsg(""); return; }
+  enterApp();
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="hidden"){ if(!pkBusy&&!appLocked&&$("appView").style.display!=="none") appHiddenAt=Date.now(); return; }
+  if(!appHiddenAt) return; const away=Date.now()-appHiddenAt; appHiddenAt=0;
+  if(away>=LOCK_AFTER_MS&&state.user&&lockNeeded()) lockApp();
+});
+
 /* ===== 啟動 ===== */
 (async()=>{
+  const fromLink=/access_token=|refresh_token=|[?&]code=/.test(location.hash+location.search); /* 剛從 Email 登入連結進來＝已驗證，不再鎖 */
   if("serviceWorker" in navigator){ try{ await navigator.serviceWorker.register("sw.js"); }catch(e){} }
   if(!sb){ loginMsg("登入設定尚未完成（publishable key 未填）。按 Face ID 可先看介面預覽。"); return; }
   if(location.hash.includes("error")){ loginMsg("這封登入信連結已使用或已過期，請不要重複點舊信，等 QQ 通知最新一封。"); $("emailBox").style.display="block"; history.replaceState(null,"",location.pathname); }
   const {data}=await sb.auth.getSession();
-  if(data.session){ state.user=data.session.user; enterApp(); }
+  if(data.session){ state.user=data.session.user; if(lockNeeded()&&!fromLink) lockApp(); else enterApp(); }
   else { pkAutoLogin(); }
   sb.auth.onAuthStateChange(async(_e,session)=>{
+    if(appLocked) return; /* 鎖定中只認 Face ID／密碼驗證成功（unlockAfterAuth），不認背景重新整理登入狀態的事件 */
     if(session && $("appView").style.display==="none"){
       state.user=session.user; enterApp();
     }
