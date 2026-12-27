@@ -102,6 +102,20 @@ def g_twse_inst(ds):
             out[c] = {"f": int(round(f / 1000)), "t": lots(r[10]), "dl": lots(r[11]), "tot": lots(r[18])}
     return {"rows": out}
 
+def g_twse_bfi(ds):
+    """上市大盤三大法人買賣金額（BFI82U），單位元；外資＝外資及陸資＋外資自營商，自營＝自行買賣＋避險。"""
+    j = fetch_json(f"https://www.twse.com.tw/rwd/zh/fund/BFI82U?type=day&dayDate={ds}&response=json")
+    if j.get("stat") != "OK" or not j.get("data"): return {"closed": True}
+    o = {"f": 0, "t": 0, "dl": 0, "tot": None}
+    for r in j["data"]:
+        nm, v = str(r[0]), num(r[3]) or 0
+        if nm.startswith("外資"): o["f"] += v
+        elif nm.startswith("投信"): o["t"] += v
+        elif nm.startswith("自營商"): o["dl"] += v
+        elif nm.startswith("合計"): o["tot"] = v
+    if o["tot"] is None: o["tot"] = o["f"] + o["t"] + o["dl"]
+    return o
+
 def g_twse_margin(ds):
     j = fetch_json(f"https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date={ds}&selectType=ALL&response=json")
     if j.get("stat") != "OK": return None
@@ -259,6 +273,15 @@ def build(days, final=True):
             rank[f"{label}_{win}d_sell"] = [{"code": r["code"], "name": r["name"], "lots": r[key], "pct": r["pct"]} for r in sorted(vv, key=lambda r: r[key])[:30]]
     with open(os.path.join(OUT, "rank.json"), "w", encoding="utf-8") as f:
         json.dump(rank, f, ensure_ascii=False, separators=(",", ":"))
+    # 大盤（上市）三大法人買賣金額，單位億元
+    mkt = {"date": last, "unit": "億元", "source": "證交所 BFI82U 三大法人買賣金額統計表（上市）", "days": []}
+    for ds in days:
+        try: v = cached("twse_bfi", ds, g_twse_bfi)
+        except Exception as e: log("大盤法人金額抓取失敗", ds, e); v = None
+        if v and not v.get("closed"):
+            mkt["days"].append({"d": ds, **{k: round(v[k] / 1e8, 2) for k in ("f", "t", "dl", "tot")}})
+    with open(os.path.join(OUT, "market.json"), "w", encoding="utf-8") as f:
+        json.dump(mkt, f, ensure_ascii=False, separators=(",", ":"))
     meta = {"updated": datetime.datetime.now(TPE).isoformat(timespec="seconds"), "lastDate": last, "dates": days,
             "count": len(keep), "marginPendingDates": margin_missing,
             "sources": {"price": "證交所 MI_INDEX／櫃買中心 上櫃股票行情", "institutional": "證交所 T86／櫃買中心 三大法人買賣明細",

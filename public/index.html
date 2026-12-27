@@ -10,7 +10,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="籌碼燈塔">
 <meta name="theme-color" content="#081629">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<link rel="preconnect" href="https://khfoivstciuowbqavrxr.supabase.co" crossorigin>
+<script src="vendor/supabase-2.121.0.js"></script>
 <style>
 /* ===== 登入頁（v19 深藍金，Face ID 流程不動） ===== */
 :root{--navy:#081629;--gold:#D7B778;--line-d:#293C53;--amber:#E8C877}
@@ -228,10 +229,10 @@ ul.exp{margin:4px 0 6px;padding-left:18px;font-size:13.5px;line-height:1.75}
 
   <section class="page" id="page-overview">
     <div class="segbar full" data-segbar="overview"></div>
-    <section class="section" data-seg="focus"><div class="sect-head"><strong>今日待留意</strong><span class="sortlab" id="ovDate">—</span></div>
-      <div class="card" id="alertBox"></div></section>
     <section class="section" data-seg="focus"><div class="sect-head"><strong>持股健康度</strong><span class="sortlab">點色塊篩選</span></div>
       <div class="card" id="healthBox"></div></section>
+    <section class="section" data-seg="focus"><div class="sect-head"><strong>今日待留意</strong><span class="sortlab" id="ovDate">—</span></div>
+      <div class="card" id="alertBox"></div></section>
     <section class="section" data-seg="asset"><div class="sect-head"><strong>損益概況</strong><span class="sortlab">金額預設隱藏</span></div>
       <div class="card overview" id="assetBox"></div></section>
     <section class="section" data-seg="asset"><div class="sect-head"><strong>資產配置</strong><span class="sortlab">台幣換算</span></div>
@@ -268,7 +269,19 @@ ul.exp{margin:4px 0 6px;padding-left:18px;font-size:13.5px;line-height:1.75}
 
   <section class="page" id="page-chips">
     <div class="segbar full" data-segbar="chips"></div>
-    <section class="section full" data-seg="mine"><div class="sect-head"><strong>我的持股・三大法人近 5 日</strong><span class="sortlab">單位：張</span></div>
+    <div class="full" data-seg="mkt">
+      <div class="pills" id="mktPills"><button data-p="1">當日</button><button data-p="5">5 日</button><button data-p="10">10 日</button><button data-p="20">20 日</button><button data-p="60">60 日</button></div>
+    </div>
+    <section class="section" data-seg="mkt"><div class="sect-head"><strong>大盤法人買賣超</strong><span class="sortlab" id="mktChipLabel">上市・億元</span></div>
+      <div class="card" id="mktChipSum"></div></section>
+    <section class="section" data-seg="mkt"><div class="sect-head"><strong>每日走勢</strong><span class="sortlab">新到舊</span></div>
+      <div class="pills" id="mktWho"><button data-w="tot">三大法人</button><button data-w="f">外資</button><button data-w="t">投信</button><button data-w="dl">自營</button></div>
+      <div class="card" id="mktChipDaily"></div></section>
+    <div class="full" data-seg="mine">
+      <div class="switch" id="mineSide"><button data-v="buy">法人買超</button><button data-v="sell">法人賣超</button><button data-v="all">買賣超並列</button></div>
+      <div class="pills" id="minePills"><button data-p="d1">當日</button><button data-p="d5">近 5 日</button><button data-p="d20">近 20 日</button><span class="gap"></span><button data-w="all">三大法人</button><button data-w="f">外資</button><button data-w="t">投信</button></div>
+    </div>
+    <section class="section full" data-seg="mine"><div class="sect-head"><strong>我的持股</strong><span class="sortlab" id="mineLabel">—</span></div>
       <div class="card" id="chipStack"></div></section>
     <div class="full" data-seg="market">
       <div class="switch" id="chipSide"><button data-v="buy">法人買超</button><button data-v="sell">法人賣超</button><button data-v="all">買賣超並列</button></div>
@@ -364,12 +377,12 @@ const pill = t => `<span class="pill ${lightClass(t)}"><i></i>${esc(lightText(t)
 
 /* ===== v20 狀態延伸 ===== */
 Object.assign(state,{ hist:{}, t86:null, t86Failed:false, fx:null, showAmt:false, page:"overview", detailCode:null, prevPage:"holdings",
-  chip:{side:"buy",period:"d1",scope:"mine"}, reportOpen:false });
+  chip:{side:"buy",period:"d1",scope:"mine"}, mine:{side:"all",period:"d5",who:"all"}, mktc:{p:5,w:"tot"}, reportOpen:false });
 const lsGet=(k,d)=>{ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(_){ return d; } };
 const lsSet=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_){} };
 state.sortH=lsGet("zh_sortH",{key:"pnlPct",dir:1});      /* dir 1＝由大到小 ▼ */
 state.sortP=lsGet("zh_sortP",{key:"score",dir:1});
-Object.assign(state.chip,lsGet("zh_chip",{}));
+Object.assign(state.chip,lsGet("zh_chip",{})); Object.assign(state.mine,lsGet("zh_mine",{})); Object.assign(state.mktc,lsGet("zh_mktc",{}));
 
 /* ===== 共用格式 ===== */
 const MASK="＊＊＊＊";
@@ -407,8 +420,8 @@ async function loadMarketData(){
   state.mkt.meta=meta; state.mkt.failed=false;
   const bust="?d="+meta.lastDate;
   const codes=[...new Set([...state.holdings.filter(h=>!h.market||h.market==="TW").map(h=>h.stock_code),...(state.potential||[]).map(p=>p.stock_code),...(state.extraCodes||[])])];
-  const [rank]=await Promise.all([fetchJsonSoft("/data/rank.json"+bust), loadMktCodes(codes,bust)]);
-  state.mkt.rank=rank; state.mkt.loaded=true; renderAll();
+  const [rank,mi]=await Promise.all([fetchJsonSoft("/data/rank.json"+bust), fetchJsonSoft("/data/market.json"+bust), loadMktCodes(codes,bust)]);
+  state.mkt.rank=rank; state.mkt.inst=mi&&Array.isArray(mi.days)&&mi.days.length?mi:null; state.mkt.loaded=true; renderAll();
 }
 async function loadMktCodes(codes,bust){
   bust=bust||(state.mkt.meta?"?d="+state.mkt.meta.lastDate:"");
@@ -622,7 +635,7 @@ function tradeDate(){ const q=state.quotes.TAIEX; if(q&&q.date) return q.date; c
 /* ===== v21 分頁切換（每頁一次只顯示一個區塊；記住最後選的分頁） ===== */
 const SEGS={overview:[["focus","重點"],["asset","資產"],["market","大盤"],["report","日報"]],
   holdings:[["list","清單"],["pnl","損益圖"],["alert","提醒"]],
-  chips:[["mine","我的持股"],["market","全市場排行"],["help","說明"]]};
+  chips:[["mkt","大盤籌碼"],["mine","我的持股"],["market","全市場排行"],["help","說明"]]};
 state.seg=Object.assign({overview:"focus",holdings:"list",chips:"mine"},lsGet("zh_seg",{}));
 function applySeg(pg){ const bar=document.querySelector(`[data-segbar="${pg}"]`); if(!bar) return; const cur=state.seg[pg];
   bar.innerHTML=SEGS[pg].map(([k,n])=>`<button data-sg="${k}" class="${k===cur?"on":""}">${n}</button>`).join("");
@@ -929,10 +942,7 @@ function chipList(){
 }
 function renderChips(){
   const c=state.chip; c.who=c.who||"all"; applySeg("chips"); const seg=state.seg.chips; const md=state.mkt.meta;
-  /* 我的持股：外資／投信／自營近 5 日堆疊 */
-  const rows=twRowsM().filter(x=>x.m).map(x=>({label:x.name,code:x.stock_code,f:x.m.f5,t:x.m.t5,d:x.m.d5,net:x.m.a5})).sort((a,b)=>b.net-a.net);
-  const miss=twRowsM().length-rows.length;
-  $("chipStack").innerHTML=stackSvg(rows)+(rows.length?vizFoot(`近 5 日三大法人買超最多為 ${short(rows[0].label,6)}（${nfmt(rows[0].net,0)} 張）${rows[rows.length-1].net<0?`，賣超最多為 ${short(rows[rows.length-1].label,6)}（${nfmt(rows[rows.length-1].net,0)} 張）`:""}。點長條看個股。`,mktDate()):"")+(miss&&rows.length?`<div class="subline">另有 ${miss} 檔盤後資料待更新。</div>`:"");
+  renderMktChips(); renderMineChips();
   /* 全市場排行 */
   $("chipSide").querySelectorAll("button").forEach(b=>{ b.classList.toggle("on",b.dataset.v===c.side); b.onclick=()=>{ c.side=b.dataset.v; lsSet("zh_chip",c); renderChips(); }; });
   $("chipPills").querySelectorAll("button").forEach(b=>{ const on=b.dataset.p?b.dataset.p===c.period:b.dataset.w===c.who; b.classList.toggle("on",on);
@@ -948,6 +958,42 @@ function renderChips(){
     <b>連買／連賣</b><div class="subline">由最近一個交易日往前，連續同方向的天數。外資或投信連續 3 日以上，是籌碼燈判斷的條件之一。</div>
     <b>融資與券資比</b><div class="subline">融資餘額增加而股價下跌，代表散戶承接、籌碼趨於分散；券資比＝融券餘額 ÷ 融資餘額。</div>
     <b>資料來源</b><div class="subline">證交所、櫃買中心盤後公布，資料日 ${md?ymd(md.lastDate):"待更新"}。分點資料無穩定免費來源，不以法人冒充分點。規則整理，非投資建議。</div>`;
+}
+/* 大盤籌碼：上市三大法人買賣金額（market.json，億元） */
+function renderMktChips(){
+  const mc=state.mktc, M=state.mkt.inst;
+  $("mktPills").querySelectorAll("button").forEach(b=>{ b.classList.toggle("on",+b.dataset.p===mc.p); b.onclick=()=>{ mc.p=+b.dataset.p; lsSet("zh_mktc",mc); renderMktChips(); }; });
+  $("mktWho").querySelectorAll("button").forEach(b=>{ b.classList.toggle("on",b.dataset.w===mc.w); b.onclick=()=>{ mc.w=b.dataset.w; lsSet("zh_mktc",mc); renderMktChips(); }; });
+  if(!M){ const e=`<div class="empty">${state.mkt.loaded?"大盤法人資料待盤後更新。":"資料讀取中…"}</div>`; $("mktChipSum").innerHTML=e; $("mktChipDaily").innerHTML=e; return; }
+  const D=M.days.slice(-mc.p), n=D.length, sum=k=>Math.round(D.reduce((s,x)=>s+(x[k]||0),0)*100)/100;
+  const per=mc.p===1?"當日":`近 ${n} 個交易日`, MW={tot:"三大法人",f:"外資",t:"投信",dl:"自營"};
+  $("mktChipLabel").textContent=`上市・${mc.p===1?"當日":mc.p+" 日"}・億元`;
+  const rows=[["f","外資"],["t","投信"],["dl","自營"],["tot","合計"]].map(([k,l])=>({label:l,v:sum(k)}));
+  const buyDays=D.filter(x=>x.tot>0).length, fRun=(()=>{ let k=0; const a=M.days; const sg=Math.sign(a[a.length-1].f); if(!sg) return 0; for(let i=a.length-1;i>=0&&Math.sign(a[i].f)===sg;i--) k++; return k*sg; })();
+  const tot=sum("tot"), fv=sum("f"), tv=sum("t");
+  $("mktChipSum").innerHTML=hbarSvg(rows,{unit:" 億",dec:1})
+    +vizFoot(`${per}三大法人合計${tot>=0?"買超":"賣超"} ${Math.abs(tot).toLocaleString("zh-TW",{maximumFractionDigits:1})} 億元（外資 ${nfmt(fv,1)}、投信 ${nfmt(tv,1)}）${n>1?`；${n} 日中 ${buyDays} 日為買超`:""}。外資目前連續${fRun>=0?"買超":"賣超"} ${Math.abs(fRun)} 日。`,D[n-1].d);
+  const L=M.days.slice(-Math.max(mc.p,5)).reverse().slice(0,Math.min(Math.max(mc.p,5),60));
+  $("mktChipDaily").innerHTML=hbarSvg(L.map(x=>({label:ymd(x.d),v:x[mc.w]||0})),{unit:"",dec:1})
+    +vizFoot(`${MW[mc.w]}每日買賣超（億元），最近 ${L.length} 個交易日。`,M.date)
+    +`<div class="subline">資料來源：證交所「三大法人買賣金額統計表」（上市，含一般、零股、盤後定價、鉅額）。外資含外資自營商；自營含自行買賣與避險。規則整理，非投資建議。</div>`;
+}
+/* 我的持股：與全市場排行相同的切換（買超／賣超／並列 × 當日／5／20 日 × 三大法人／外資／投信） */
+function renderMineChips(){
+  const c=state.mine;
+  $("mineSide").querySelectorAll("button").forEach(b=>{ b.classList.toggle("on",b.dataset.v===c.side); b.onclick=()=>{ c.side=b.dataset.v; lsSet("zh_mine",c); renderMineChips(); }; });
+  $("minePills").querySelectorAll("button").forEach(b=>{ const on=b.dataset.p?b.dataset.p===c.period:b.dataset.w===c.who; b.classList.toggle("on",on);
+    b.onclick=()=>{ if(b.dataset.p) c.period=b.dataset.p; else c.who=b.dataset.w; lsSet("zh_mine",c); renderMineChips(); }; });
+  const per={d1:"當日",d5:"近 5 日",d20:"近 20 日"}[c.period], n=c.period.slice(1);
+  $("mineLabel").textContent=`${WHO[c.who]}・${per}・單位張`;
+  const all=twRowsM(), withM=all.filter(x=>x.m), miss=all.length-withM.length;
+  const R=withM.map(x=>({label:x.name,code:x.stock_code,v:chipVal(x.m,c.period,c.who),f:x.m["f"+n],t:x.m["t"+n],d:x.m["d"+n]})).filter(x=>x.v!=null);
+  let html, list;
+  if(c.side==="all"&&c.who==="all"){ list=R.map(x=>({...x,net:x.v})).sort((a,b)=>b.net-a.net); html=stackSvg(list); }
+  else { list=c.side==="buy"?R.filter(x=>x.v>0).sort((a,b)=>b.v-a.v):c.side==="sell"?R.filter(x=>x.v<0).sort((a,b)=>a.v-b.v):R.sort((a,b)=>b.v-a.v);
+    html=list.length?hbarSvg(list,{unit:"",dec:0}):`<div class="empty">${R.length?`持股${per}沒有${WHO[c.who]}${c.side==="buy"?"買超":"賣超"}。`:(state.mkt.failed?"盤後資料待更新。":"資料讀取中…")}</div>`; }
+  const b=R.filter(x=>x.v>0).sort((a,b)=>b.v-a.v), s2=R.filter(x=>x.v<0).sort((a,b)=>a.v-b.v);
+  $("chipStack").innerHTML=html+(R.length?vizFoot(`${WHO[c.who]}${per}：${b.length} 檔買超、${s2.length} 檔賣超${b[0]?`；買超最多 ${short(b[0].label,6)}（${nfmt(b[0].v,0)} 張）`:""}${s2[0]?`；賣超最多 ${short(s2[0].label,6)}（${nfmt(s2[0].v,0)} 張）`:""}。點長條看個股。`,mktDate()):"")+(miss&&R.length?`<div class="subline">另有 ${miss} 檔盤後資料待更新。</div>`:"");
 }
 /* 外資／投信／自營 × 當日／5 日／20 日＋連續天數 */
 function instTable(m){
@@ -1222,13 +1268,15 @@ async function pkSignIn(auto){
   if(pkBusy) return;
   if(!auto) pkAutoTried=true;
   if(!pkSupported()){ loginMsg("這個瀏覽器不支援 Face ID 登入，請改用 Email 登入。"); $("emailBox").style.display="block"; return; }
-  pkBusy=true;
+  pkBusy=true; const t0=performance.now(); let quickFail=false;
   try{
     const {data:pkData,error}=await sb.auth.signInWithPasskey();
     if(error) throw error;
     pkSetHint(); await unlockAfterAuth(pkData); try{ sessionStorage.removeItem(PK_OUT); }catch(_){}
-  }catch(e){ if(!auto) loginMsg(passkeyErrZh(e)); }
+  }catch(e){ if(!auto) loginMsg(passkeyErrZh(e)); else quickFail=(performance.now()-t0<1500)&&!pkSignIn.retried; }
   finally{ pkBusy=false; }
+  /* 自動叫出時，App 尚未取得焦點會被系統立即拒絕（不到 1.5 秒）；此時於取得焦點後再試一次，使用者自行取消不重試 */
+  if(quickFail){ pkSignIn.retried=true; const go=()=>{ window.removeEventListener("focus",go); if(!(state.user&&!appLocked)) pkSignIn(true); }; if(document.hasFocus&&document.hasFocus()) setTimeout(go,150); else window.addEventListener("focus",go); }
 }
 function pkAutoLogin(){
   try{
@@ -1237,11 +1285,6 @@ function pkAutoLogin(){
     if(!pkSupported()||!pkHintOn()) return;
     if($("loginView").style.display==="none") return;
     if(document.visibilityState!=="visible"){ document.addEventListener("visibilitychange",function f(){ if(document.visibilityState==="visible"){ document.removeEventListener("visibilitychange",f); pkAutoLogin(); } }); return; }
-    if(document.hasFocus&&!document.hasFocus()&&!pkAutoLogin.waited){
-      pkAutoLogin.waited=true; let done=false;
-      const go=()=>{ if(done)return; done=true; window.removeEventListener("focus",go); setTimeout(pkAutoLogin,300); };
-      window.addEventListener("focus",go); setTimeout(go,1200); return;
-    }
     pkAutoTried=true; pkSignIn(true);
   }catch(_){}
 }
@@ -1250,7 +1293,7 @@ let pkHiddenAt=0;
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="hidden"){ if(!pkBusy) pkHiddenAt=performance.now(); return; }
   if(!pkHiddenAt) return; const away=performance.now()-pkHiddenAt; pkHiddenAt=0;
-  if(away<1500||pkBusy||(state.user&&!appLocked)) return; pkAutoTried=false; setTimeout(pkAutoLogin,300);
+  if(away<1500||pkBusy||(state.user&&!appLocked)) return; pkAutoTried=false; pkSignIn.retried=false; pkAutoLogin();
 });
 $("passkeyBtn").onclick=()=>pkSignIn(false);
 $("emailLoginBtn").onclick=async()=>{ const email=$("email").value.trim(),password=$("password").value; if(!email||!password){loginMsg("請輸入 Email 與密碼。");return;} const {data:pwData,error}=await sb.auth.signInWithPassword({email,password}); if(error){ loginMsg(authErrZh(error)); return; } await unlockAfterAuth(pwData); };
@@ -1453,7 +1496,7 @@ const LOCK_AFTER_MS=5*60*1000;
 function lockNeeded(){ return !state.demo&&pkSupported()&&pkHintOn(); }
 function lockApp(){
   appLocked=true; $("appView").style.display="none"; $("loginView").style.display="";
-  loginMsg("請以 Face ID 解鎖。"); pkAutoTried=false; pkAutoLogin.waited=false; pkAutoLogin();
+  loginMsg("請以 Face ID 解鎖。"); pkAutoTried=false; pkSignIn.retried=false; pkAutoLogin();
 }
 async function unlockAfterAuth(d){ if(!appLocked) return; const u=(d&&(d.user||(d.session&&d.session.user)))||((await sb.auth.getUser()).data||{}).user; if(u) unlockApp(u); }
 function unlockApp(user){
@@ -1470,12 +1513,16 @@ document.addEventListener("visibilitychange",()=>{
 /* ===== 啟動 ===== */
 (async()=>{
   const fromLink=/access_token=|refresh_token=|[?&]code=/.test(location.hash+location.search); /* 剛從 Email 登入連結進來＝已驗證，不再鎖 */
-  if("serviceWorker" in navigator){ try{ await navigator.serviceWorker.register("sw.js"); }catch(e){} }
+  if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
   if(!sb){ loginMsg("登入設定尚未完成（publishable key 未填）。按 Face ID 可先看介面預覽。"); return; }
   if(location.hash.includes("error")){ loginMsg("這封登入信連結已使用或已過期，請不要重複點舊信，等 QQ 通知最新一封。"); $("emailBox").style.display="block"; history.replaceState(null,"",location.pathname); }
+  /* 先看本機是否存有登入狀態：有就立刻鎖住並叫出 Face ID，不等 getSession（登入憑證過期時它會先連網更新，拖慢數秒） */
+  let storedSession=false; try{ storedSession=Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k)); }catch(_){}
+  const early=storedSession&&lockNeeded()&&!fromLink;
+  if(early) lockApp(); else if(!storedSession) pkAutoLogin();
   const {data}=await sb.auth.getSession();
-  if(data.session){ state.user=data.session.user; if(lockNeeded()&&!fromLink) lockApp(); else enterApp(); }
-  else { pkAutoLogin(); }
+  if(data.session){ if(!state.user) state.user=data.session.user; if(early){ /* 已鎖定等待 Face ID */ } else if(lockNeeded()&&!fromLink) lockApp(); else enterApp(); }
+  else if(storedSession){ if(!early) pkAutoLogin(); }
   sb.auth.onAuthStateChange(async(_e,session)=>{
     if(appLocked) return; /* 鎖定中只認 Face ID／密碼驗證成功（unlockAfterAuth），不認背景重新整理登入狀態的事件 */
     if(session && $("appView").style.display==="none"){
