@@ -1269,6 +1269,18 @@ async function pkSignIn(auto){
   if(!auto) pkAutoTried=true;
   if(!pkSupported()){ loginMsg("這個瀏覽器不支援 Face ID 登入，請改用 Email 登入。"); $("emailBox").style.display="block"; return; }
   pkBusy=true; const t0=performance.now(); let quickFail=false;
+  /* v21l 本機解鎖（比照銀行 App）：這台已存有登入狀態、只是畫面上鎖 → 直接在手機本機叫出 Face ID，不連網取驗證碼、也不連網驗證；
+     登入狀態本來就在手機上，Face ID 只當畫面鎖。登入狀態不存在或已失效時才走伺服器通行密鑰。 */
+  const local=appLocked&&storedUser();
+  if(local){
+    try{
+      const cred=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,userVerification:"required",timeout:60000}});
+      if(cred){ pkBusy=false; unlockApp(storedUser()); try{ sessionStorage.removeItem(PK_OUT); }catch(_){} return; }
+    }catch(e){ if(!auto) loginMsg(passkeyErrZh(e)); else quickFail=(performance.now()-t0<1500)&&!pkSignIn.retried; }
+    finally{ pkBusy=false; }
+    if(quickFail){ pkSignIn.retried=true; const go=()=>{ window.removeEventListener("focus",go); if(appLocked) pkSignIn(true); }; if(document.hasFocus&&document.hasFocus()) setTimeout(go,150); else window.addEventListener("focus",go); }
+    return;
+  }
   try{
     const {data:pkData,error}=await sb.auth.signInWithPasskey();
     if(error) throw error;
@@ -1277,6 +1289,11 @@ async function pkSignIn(auto){
   finally{ pkBusy=false; }
   /* 自動叫出時，App 尚未取得焦點會被系統立即拒絕（不到 1.5 秒）；此時於取得焦點後再試一次，使用者自行取消不重試 */
   if(quickFail){ pkSignIn.retried=true; const go=()=>{ window.removeEventListener("focus",go); if(!(state.user&&!appLocked)) pkSignIn(true); }; if(document.hasFocus&&document.hasFocus()) setTimeout(go,150); else window.addEventListener("focus",go); }
+}
+/* 手機上存的登入狀態（supabase-js 存在 localStorage 的 sb-…-auth-token）；沒有或格式不符回 null */
+function storedUser(){
+  try{ for(const k of Object.keys(localStorage)){ if(/^sb-.*-auth-token$/.test(k)){ const o=JSON.parse(localStorage.getItem(k)||"null"); const u=o&&(o.user||(o.currentSession&&o.currentSession.user)); if(u&&u.id) return u; } } }catch(_){}
+  return null;
 }
 function pkAutoLogin(){
   try{
@@ -1524,6 +1541,8 @@ document.addEventListener("visibilitychange",()=>{
   if(data.session){ if(!state.user) state.user=data.session.user; if(early){ /* 已鎖定等待 Face ID */ } else if(lockNeeded()&&!fromLink) lockApp(); else enterApp(); }
   else if(storedSession){ if(!early) pkAutoLogin(); }
   sb.auth.onAuthStateChange(async(_e,session)=>{
+    /* 本機解鎖後，若伺服器判定登入已失效（SIGNED_OUT），回登入畫面改走伺服器 Face ID */
+    if(_e==="SIGNED_OUT"&&!appLocked&&!state.demo&&$("appView").style.display!=="none"){ state.user=null; $("appView").style.display="none"; $("loginView").style.display=""; loginMsg("登入已逾期，請再以 Face ID 登入一次。"); pkAutoTried=false; pkSignIn.retried=false; pkAutoLogin(); return; }
     if(appLocked) return; /* 鎖定中只認 Face ID／密碼驗證成功（unlockAfterAuth），不認背景重新整理登入狀態的事件 */
     if(session && $("appView").style.display==="none"){
       state.user=session.user; enterApp();
