@@ -146,6 +146,10 @@ svg.viz{width:100%;max-width:560px;height:auto;display:block;margin:0 auto;font-
 .alert{display:grid;grid-template-columns:8px 1fr 12px;gap:8px;align-items:start;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.6;cursor:pointer}
 .alert i{width:8px;height:8px;border-radius:50%;margin-top:7px;background:#8aa39e}.alert.lv1 i{background:#d92d20}.alert.lv2 i{background:#12805c}.alert.lv3 i{background:#e8a13a}
 .alert em{font-style:normal;color:var(--muted)}
+.nrow{display:block;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.55;color:inherit;text-decoration:none;cursor:pointer}
+.nrow b{margin-right:6px}.nrow small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.nrow .ntag{display:inline-block;font-size:11px;line-height:1;padding:3px 5px;border-radius:4px;background:#fde8e6;color:#b42318;margin-right:6px;vertical-align:1px}
+.nrow .ntag.ann{background:#e8eefb;color:#2f5fa8}
 .okline{font-size:14px;padding:10px 0;color:var(--accent);font-weight:650}
 .health{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .hcell{border-radius:10px;padding:10px;text-align:center;cursor:pointer;background:var(--sub)}
@@ -233,6 +237,8 @@ ul.exp{margin:4px 0 6px;padding-left:18px;font-size:13.5px;line-height:1.75}
       <div class="card" id="healthBox"></div></section>
     <section class="section" data-seg="focus"><div class="sect-head"><strong>今日待留意</strong><span class="sortlab" id="ovDate">—</span></div>
       <div class="card" id="alertBox"></div></section>
+    <section class="section" data-seg="focus"><div class="sect-head"><strong>持股新聞</strong><span class="sortlab">近 48 小時</span></div>
+      <div class="card" id="newsBox"></div></section>
     <section class="section" data-seg="asset"><div class="sect-head"><strong>損益概況</strong><span class="sortlab">金額預設隱藏</span></div>
       <div class="card overview" id="assetBox"></div></section>
     <section class="section" data-seg="asset"><div class="sect-head"><strong>資產配置</strong><span class="sortlab">台幣換算</span></div>
@@ -782,6 +788,7 @@ function renderOverview(){
     <div class="metric"><div class="label">獲利檔數</div><div class="value">${win} ／ ${withPnl}</div><div class="subline">持股 ${r.length} 檔，${withPnl-win} 檔未獲利</div></div>
 `;
   $("allocViz").innerHTML=allocViz(val,usV,fdV); $("pnlVizOv").innerHTML=pnlViz(r,false); $("rankVizOv").innerHTML=rankViz("d1","all",6);
+  renderNewsBox(r);
   /* 3) 持股健康度 */
   $("healthBox").innerHTML=healthViz(r);
   /* 4) 大盤 */
@@ -1057,8 +1064,35 @@ $("setPkBtn").onclick=()=>registerPasskey();
 $("setPwBtn").onclick=()=>setPassword();
 $("logoutBtn").onclick=()=>logout();
 
+/* ===== 個股新聞（v21n）：鉅亨網新聞標題＋公開資訊觀測站當日重大訊息；只列標題與出處，點開看原文 ===== */
+state.news=state.news||{}; state.ann=state.ann||{};
+const NEWS_FLAG=/資安事件|資安事故|資通安全事故|遭駭|駭客|網路攻擊|未經授權存取|勒索|火災|爆炸|停工|停產|裁罰|罰鍰|起訴|搜索|約談|調查|訴訟|違約|下修|虧損|減資|跌停|處置股|注意股|全額交割|召回|罷工|跳票|掏空|撤銷/;
+async function fetchNews(list){
+  const items=[...new Map(list.filter(x=>x&&x.code&&x.name).map(x=>[x.code,x])).values()]; if(!items.length) return;
+  for(let i=0;i<items.length;i+=30){ const part=items.slice(i,i+30);
+    try{ const r=await fetch("/api/news?items="+encodeURIComponent(part.map(x=>x.code+":"+String(x.name).replace(/[,:]/g,"").replace(/（示範）|示範/g,"").trim()).join(",")));
+      if(!r.ok) throw 0; const j=await r.json(); Object.assign(state.news,j.news||{}); part.forEach(x=>{ state.ann[x.code]=(j.ann||{})[x.code]||[]; if(!(x.code in state.news)) state.news[x.code]=null; }); }catch(_){ part.forEach(x=>{ if(state.news[x.code]===undefined) state.news[x.code]=null; }); } }
+  state.newsAt=Date.now(); if($("appView").style.display!=="none"){ renderNewsBox(twRowsM()); if(state.page==="detail"&&state.detailTab==="news") renderDetail(); }
+}
+function newsAgo(t){ const h=(Date.now()-t)/3600000; return h<1?Math.max(1,Math.round(h*60))+" 分鐘前":h<24?Math.round(h)+" 小時前":Math.round(h/24)+" 天前"; }
+function newsRow(n,label){ const f=NEWS_FLAG.test(n.title);
+  return `<a class="nrow" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${f?'<span class="ntag">留意</span>':""}${label?`<b>${esc(label)}</b>`:""}${esc(n.title)}<small>${esc(n.src||"")}・${newsAgo(n.t)}</small></a>`; }
+function renderNewsBox(r){
+  const box=$("newsBox"); if(!box) return;
+  if(!state.newsAt){ box.innerHTML=`<div class="subline">新聞讀取中…</div>`; return; }
+  const cut=Date.now()-48*3600000; const L=[];
+  r.forEach(x=>{ (state.ann[x.stock_code]||[]).forEach(a=>L.push({ann:1,code:x.stock_code,name:x.name,title:a.title,t:Date.now(),f:1}));
+    (state.news[x.stock_code]||[]).filter(n=>n.t>=cut).slice(0,3).forEach(n=>L.push({...n,code:x.stock_code,name:x.name,f:NEWS_FLAG.test(n.title)?1:0})); });
+  L.sort((a,b)=>(b.ann||0)-(a.ann||0)||b.f-a.f||b.t-a.t);
+  const show=L.slice(0,8);
+  box.innerHTML=(show.length?show.map(n=>n.ann?`<div class="nrow" data-ncode="${esc(n.code)}"><span class="ntag ann">公告</span><b>${esc(short(n.name,6))}</b>${esc(n.title)}<small>公開資訊觀測站重大訊息・今日</small></div>`:newsRow(n,short(n.name,6))).join("")
+    :`<div class="okline">${r.length?"近 48 小時持股無新聞。":"尚無台股持股。"}</div>`)
+    +`<div class="subline">${L.length>8?`另有 ${L.length-8} 則，可至個股「新聞」查看。`:""}標「留意」為標題含資安、停工、裁罰、下修等字詞，供檢視之用。新聞來源為鉅亨網標題，點開為原始報導。</div>`;
+  box.querySelectorAll("[data-ncode]").forEach(el=>el.onclick=()=>{ state.detailTab="news"; openDetail(el.dataset.ncode); });
+}
+
 /* ===== 個股詳情（v21：簡單看／成本分析／籌碼／基本面） ===== */
-function openDetail(code){ state.detailCode=code; state.extraCodes=[...new Set([...(state.extraCodes||[]),code])].slice(-10);
+function openDetail(code){ if(state.news&&state.news[code]===null){ delete state.news[code]; if(state.newsReq) delete state.newsReq[code]; } state.detailCode=code; state.extraCodes=[...new Set([...(state.extraCodes||[]),code])].slice(-10);
   state.detailTab=state.detailTab||"simple"; renderDetail(); showPage("detail");
   const need=[]; if(!state.hist[code]) need.push(fetchHistory([code])); if(!(code in state.mkt.s)&&state.mkt.meta) need.push(loadMktCodes([code]));
   if(need.length) Promise.all(need).then(()=>{ if(state.page==="detail"&&state.detailCode===code){ renderDetail(); drawDetailChart(); } }); }
@@ -1108,14 +1142,20 @@ function renderDetail(){
     <b style="display:block;margin-top:10px">月營收（${m.rev&&m.rev.ym?String(m.rev.ym).slice(0,4)+"/"+String(m.rev.ym).slice(4):"—"}）</b>
     ${revRows.length?hbarSvg(revRows)+vizFoot(`營收較去年同月${m.rev.yoy>=0?"成長":"衰退"} ${Math.abs(m.rev.yoy).toFixed(1)}%${m.rev.mom!=null?`，較上月${m.rev.mom>=0?"增加":"減少"} ${Math.abs(m.rev.mom).toFixed(1)}%`:""}。`,m.date):`<div class="subline">ETF 或尚無營收資料。</div>`}
     <div class="subline">本益比、淨值比、殖利率為證交所／櫃買中心盤後公布值；月營收為公開資訊觀測站最新公布月份。</div>`:`<b>基本面</b>${pend}`;
-  const tabs=[["simple","簡單看"],...(x.mine?[["cost","成本分析"]]:[]),["chips","籌碼"],["fund","基本面"]];
+  /* 新聞 */
+  const NL=state.news[code], AL=state.ann[code]||[];
+  const newsH=`<b>重大訊息（今日）</b>${AL.length?AL.map(a=>`<div class="nrow"><span class="ntag ann">公告</span>${esc(a.title)}<small>公開資訊觀測站・${esc(a.date||"")}</small></div>`).join(""):`<div class="subline">今日無重大訊息公告。</div>`}
+    <b style="display:block;margin-top:12px">近 7 日新聞</b>${NL===undefined?`<div class="subline">新聞讀取中…</div>`:NL===null?`<div class="subline">新聞暫時無法讀取，請稍後重新開啟本頁。</div>`:NL.length?NL.map(n=>newsRow(n,"")).join(""):`<div class="subline">近 7 日查無新聞。</div>`}
+    <div class="subline">新聞為鉅亨網依公司名稱搜尋的標題，點開為原始報導；標「留意」為標題含資安、停工、裁罰、下修等字詞。僅供檢視，非投資建議。</div>`;
+  if(tab==="news"&&NL===undefined&&x.name&&!state.newsReq?.[code]){ (state.newsReq=state.newsReq||{})[code]=1; fetchNews([{code,name:x.name}]); }
+  const tabs=[["simple","簡單看"],...(x.mine?[["cost","成本分析"]]:[]),["chips","籌碼"],["fund","基本面"],["news","新聞"]];
   $("detailBox").innerHTML=`<section class="section full"><div class="sect-head"><strong>${esc(x.name)} ${esc(code)}</strong><span class="sortlab">${x.date?ymd(x.date):"—"}${x.market?"・"+x.market:""}</span></div>
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:end"><div><div class="label">${state.quotes[code]&&isLive()?"即時價":"收盤價"}</div><div class="value big">${fmt2(x.price)}</div></div>
     <div class="pct ${pctCls(x.pct)}" style="font-size:17px">${fmtChg(x.price!=null&&x.prev?x.price-x.prev:null)}　${fmtPct(x.pct)}</div></div>
     <canvas class="chart" id="detailChart" style="height:150px;margin-top:8px"></canvas>
     <div class="subline">${H&&H.closes&&H.closes.length?`近 ${H.closes.length} 個交易日收盤（${esc(H.source)}，${ymd(H.closes[0].d)}–${ymd(H.closes[H.closes.length-1].d)}）・金色虛線＝月線 ${m&&m.ma20!=null?fmt2(m.ma20):"—"}${x.mine&&x.avg_cost?"・藍色虛線＝我的成本 "+fmt2(x.avg_cost):""}`:(H&&H.error?"20 日收盤資料待接，不畫走勢線。":"20 日收盤載入中…")}</div></div></section>
     <div class="switch full" id="dTabs">${tabs.map(([k,n])=>`<button data-t="${k}">${n}</button>`).join("")}</div>
-    <section class="section full"><div class="card"><div class="setrow">${tab==="cost"?cost:tab==="chips"?chips:tab==="fund"?fund:simple}</div></div></section><div class="note full">規則試算與公開資料整理，僅供參考，非投資建議。</div>`;
+    <section class="section full"><div class="card"><div class="setrow">${tab==="cost"?cost:tab==="chips"?chips:tab==="fund"?fund:tab==="news"?newsH:simple}</div></div></section><div class="note full">規則試算與公開資料整理，僅供參考，非投資建議。</div>`;
   $("dTabs").querySelectorAll("button").forEach(b=>{ b.classList.toggle("on",b.dataset.t===tab); b.onclick=()=>{ state.detailTab=b.dataset.t; renderDetail(); drawDetailChart(); }; });
   if($("thSave")) $("thSave").onclick=()=>{ const sl=parseFloat($("thSl").value), tp=parseFloat($("thTp").value); if(!(Number.isFinite(sl)&&sl<0&&sl>-100)||!(Number.isFinite(tp)&&tp>0&&tp<1000)){ toast("停損請填負數、停利請填正數。"); return; } const t=thGet(); t.per=t.per||{}; t.per[code]={sl,tp}; thSet(t); toast("已儲存本檔停損／停利線。"); renderAll(); };
   if($("thReset")) $("thReset").onclick=()=>{ const t=thGet(); if(t.per) delete t.per[code]; thSet(t); toast("已改回全域預設。"); renderAll(); };
@@ -1491,8 +1531,9 @@ let usQuoteTimer=null; let fundNavTimer=null;
 let resumeRefreshBound=false;
 function startQuotes(){
   fetchQuotes(); fetchUsQuotes(); fetchFundNavs(); fetchFx(); fetchT86();
+  fetchNews(twRows().map(x=>({code:x.stock_code,name:x.name})));
   fetchHistory([...state.holdings.filter(h=>!h.market||h.market==="TW").map(h=>h.stock_code),...(state.potential||[]).map(p=>p.stock_code)]);
-  clearInterval(startQuotes.t86Timer); startQuotes.t86Timer=setInterval(()=>{ if(!document.hidden){ fetchT86(); fetchFx(); } },1800000);
+  clearInterval(startQuotes.t86Timer); startQuotes.t86Timer=setInterval(()=>{ if(!document.hidden){ fetchT86(); fetchFx(); fetchNews(twRows().map(x=>({code:x.stock_code,name:x.name}))); } },1800000);
   /* 背景時排程跳過讀取，回前景／恢復連線要立即刷新，否則美股與基金會停在舊價最久一小時 */
   if(!resumeRefreshBound){ resumeRefreshBound=true;
     document.addEventListener("visibilitychange",()=>{ if(!document.hidden && $("appView").style.display!=="none"){ fetchQuotes(); fetchUsQuotes(); fetchFundNavs(); } });

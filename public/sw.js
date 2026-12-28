@@ -1,4 +1,4 @@
-const CACHE='zh-stock-v21m';
+const CACHE='zh-stock-v21n';
 /* v21m：伺服器會把 /index.html 轉址到 /，轉址後的回應若被快取並拿來開頁，Safari 會拒絕（Response served by service worker has redirections）。
    外殼一律以 / 為鍵；存入與取出時凡帶轉址標記的回應都重新包成乾淨的回應。 */
 const STATIC=['/','/manifest.webmanifest','/icon.svg','/apple-touch-icon.png','/icon-192.png','/icon-512.png','/vendor/supabase-2.121.0.js'];
