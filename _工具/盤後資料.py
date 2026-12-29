@@ -75,6 +75,10 @@ def cached(src, ds, getter):
         with open(p, encoding="utf-8") as f: return json.load(f)
     val = getter(ds)
     if val is None: return None  # 暫時抓不到（例如融資融券 21:00 前），不寫快取
+    # 當日資料 21:00 前可能尚未公布或仍會更正（法人買賣超 15:30 前常是「查無資料」、成交量會再更新）：
+    # 當日 21:00 前、或當日查無資料，一律不寫快取，下次執行重抓（12/28、12/29 曾因此把「休市」寫進快取，驗算不過而停更）
+    now = datetime.datetime.now(TPE)
+    if ds == now.strftime("%Y%m%d") and (now.hour < 21 or (isinstance(val, dict) and val.get("closed"))): return val
     with open(p, "w", encoding="utf-8") as f: json.dump(val, f, ensure_ascii=False)
     return val
 
@@ -340,12 +344,16 @@ def main():
     if os.path.exists(meta_p) and "--force" not in sys.argv:
         try:
             old = json.load(open(meta_p, encoding="utf-8"))
-            if old.get("lastDate") == days[-1] and not old.get("marginPendingDates") and old.get("count"):
+            if old.get("lastDate") == days[-1] and not old.get("marginPendingDates") and old.get("count") and not old.get("unverified"):
                 log("資料已是最新（", days[-1], "），略過"); return 0
         except Exception: pass
     meta = build(days)
     log("產出", meta["count"], "檔，期間", days[0], "～", days[-1], "，融資待補", meta["marginPendingDates"])
-    if not verify(days[-1]): log("驗算不一致，不部署"); return 2
+    if not verify(days[-1]):
+        # 標記未上線，下次排程不可視為「已是最新」而略過（12/28、12/29 曾因此停更）
+        meta["unverified"] = True
+        with open(meta_p, "w", encoding="utf-8") as f: json.dump(meta, f, ensure_ascii=False)
+        log("驗算不一致，不部署"); return 2
     if a.no_deploy: return 0
     if not deploy(): log("部署失敗"); return 3
     # 讀回正式站
