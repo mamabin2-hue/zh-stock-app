@@ -241,6 +241,12 @@ def build(days, final=True):
         v = cached(src, last, g)
         if v and not v.get("closed"): per.update(v["rows"])
     rev, ind = revenue()
+    # 集保股東人數（三燈「股東少」）：失敗不影響其他資料；比較週補資料每次最多 20 分鐘，未補完下次續補
+    try:
+        sys.path.insert(0, BASE); import 集保股東
+        hold = 集保股東.holders([c for c, s in stocks.items() if last in s["days"]], budget_sec=1200)
+    except Exception as e:
+        log("集保股東人數抓取失敗", e); hold = {}
     os.makedirs(os.path.join(OUT, "s"), exist_ok=True)
     keep = set()
     for c, s in stocks.items():
@@ -248,7 +254,7 @@ def build(days, final=True):
         arr = [s["days"][d] for d in days if d in s["days"]]
         p = per.get(c, {})
         obj = {"code": c, "name": s["name"], "market": s["market"], "industry": ind.get(c),
-               "days": arr, "per": p.get("per"), "pbr": p.get("pbr"), "yld": p.get("yld"), "rev": rev.get(c)}
+               "days": arr, "per": p.get("per"), "pbr": p.get("pbr"), "yld": p.get("yld"), "rev": rev.get(c), "hold": hold.get(c)}
         with open(os.path.join(OUT, "s", c + ".json"), "w", encoding="utf-8") as f:
             json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
         keep.add(c + ".json")
@@ -290,7 +296,7 @@ def build(days, final=True):
             "count": len(keep), "marginPendingDates": margin_missing,
             "sources": {"price": "證交所 MI_INDEX／櫃買中心 上櫃股票行情", "institutional": "證交所 T86／櫃買中心 三大法人買賣明細",
                         "margin": "證交所 MI_MARGN／櫃買中心 融資融券餘額", "foreignRatio": "證交所 MI_QFIIS／櫃買中心 僑外資持股",
-                        "valuation": "證交所 BWIBBU_d／櫃買中心 本益比殖利率", "revenue": "證交所／櫃買中心 OpenAPI 月營收"}}
+                        "valuation": "證交所 BWIBBU_d／櫃買中心 本益比殖利率", "revenue": "證交所／櫃買中心 OpenAPI 月營收", "holders": "集保結算所 股權分散表（每週）"}}
     with open(os.path.join(OUT, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
     return meta

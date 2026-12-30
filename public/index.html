@@ -158,6 +158,8 @@ svg.viz{width:100%;max-width:560px;height:auto;display:block;margin:0 auto;font-
 .srow.h4,.tablehead.h4{grid-template-columns:minmax(0,1fr) 64px 74px 76px}
 @media(min-width:480px){.srow.h4,.tablehead.h4{grid-template-columns:minmax(0,1fr) 84px 92px 100px}}
 .lights{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.tl{font-size:11px;color:var(--muted,#8a93a6);white-space:nowrap}.tl i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3b4150;margin-left:3px;vertical-align:-1px}.tl i.on{background:#f0902a}.tl i.na{background:transparent;border:1px dashed #6b7385;width:7px;height:7px}
+.three{width:100%;border-collapse:collapse;margin-top:6px;font-size:13px}.three td{padding:6px 4px;border-top:1px solid rgba(255,255,255,.08);vertical-align:top}.three td:first-child{white-space:nowrap;width:86px}.three .tl i{margin-left:0;margin-right:6px}
 .lchip{cursor:pointer}
 .sname .dist{color:var(--muted);font-size:10.5px;margin-top:1px;white-space:normal;overflow:visible}
 .srow.h4 .sname small{white-space:normal}
@@ -471,6 +473,10 @@ function metrics(code,off){
   m.ssr=m.mb&&m.ss!=null?m.ss/m.mb*100:null;
   m.frChg=m.fr!=null&&m.fr20!=null?m.fr-m.fr20:null;
   m.p5=m.close!=null&&m.c5?(m.close-m.c5)/m.c5*100:null;
+  /* 三燈：股東少（集保股東人數較 4 週前減少）、外資買（近 20 日外資買超）、營收增（最新月營收年增） */
+  const hd=S.hold; m.hold=hd;
+  m.three={sh:hd&&hd.n0?hd.n<hd.n0:null, fb:m.f20!=null?m.f20>0:null, rv:m.rev&&m.rev.yoy!=null?m.rev.yoy>0:null};
+  m.three.n=[m.three.sh,m.three.fb,m.three.rv].filter(v=>v===true).length;
   /* 法人估計成本：近 20 日三大法人淨買超日的收盤，以買超張數加權 */
   let w=0,ws=0; days.slice(-20).forEach((d,i,arr)=>{ const a=(d.f||0)+(d.t||0)+(d.dl||0); if(a>0&&d.c!=null){ w+=a; ws+=a*d.c; } }); m.instCost=w>0?ws/w:null;
   m.chipL=chipLight(m); m.trendL=trendLight(m);
@@ -804,7 +810,8 @@ document.addEventListener("click",e=>{ const a=e.target.closest("[data-hfa]"); i
   const h=e.target.closest("[data-hf]"); if(!h) return; state.hFilter=h.dataset.hf; lsSet("zh_hFilter",state.hFilter); state.seg.holdings="list"; lsSet("zh_seg",state.seg); showPage("holdings"); renderHoldings(); window.scrollTo(0,0); });
 
 /* ===== 持股（v21：成本與損益） ===== */
-const SORTN={light:"燈號",pnlPct:"損益%",pct:"漲跌%",share:"佔比",value:"市值"};
+const SORTN={light:"燈號",three:"三燈",pnlPct:"損益%",pct:"漲跌%",share:"佔比",value:"市值"};
+function tlDots(t){ if(!t) return ""; const d=v=>`<i class="${v===true?"on":v==null?"na":""}"></i>`; return `<span class="tl">三燈${d(t.sh)}${d(t.fb)}${d(t.rv)}</span>`; }
 /* 燈號分數：籌碼燈＋趨勢燈（偏多 +1、中性 0、偏空 −1），同分再比強弱：近 5 日法人合計÷20 日均量、收盤偏離月線%；資料不足排最後 */
 function lightScore(m){
   if(!m||!m.chipL||!m.trendL) return null; const v={r:1,y:0,g:-1};
@@ -814,7 +821,7 @@ function lightScore(m){
   return ((a??0)+(b??0))*10+inst*3+dev*2;
 }
 const HF=[["all","全部"],["loss","虧損"],["gain","獲利"],["gg","雙綠"],["alert","觸發提醒"]];
-function sortTw(r){ const {key,dir}=state.sortH; const v=x=>{ const k=key==="light"?lightScore(x.m):x[key]; return k??(dir>0?-Infinity:Infinity); }; return [...r].sort((a,b)=>dir*((v(b)>v(a))-(v(b)<v(a)))); }
+function sortTw(r){ const {key,dir}=state.sortH; const v=x=>{ const k=key==="light"?lightScore(x.m):key==="three"?(x.m&&x.m.three?x.m.three.n:null):x[key]; return k??(dir>0?-Infinity:Infinity); }; return [...r].sort((a,b)=>dir*((v(b)>v(a))-(v(b)<v(a)))); }
 function renderTwHead(){
   if(!SORTN[state.sortH.key]) state.sortH={key:"pnlPct",dir:1};
   const {key,dir}=state.sortH; const a=k=>k===key?(dir>0?" ▼":" ▲"):" ▼▲";
@@ -831,7 +838,7 @@ function twRowHtml(x){
   return `<div class="srow h4" data-code="${esc(x.stock_code)}"><div class="sname">${esc(x.name)}<small>${esc(x.stock_code)}・佔 ${x.share!=null?x.share.toFixed(1)+"%":"—"}・${ymd(x.date)||"—"}${lag?' <span class="lag">落後</span>':""}</small><small class="dist">${dist}</small><small class="dist">損益 ${state.showAmt&&x.pnl!=null?`<b class="${pctCls(x.pnl)}">${nfmt(Math.round(x.pnl),0)} 元</b>`:MASK}</small></div>
   <div class="num">${fmt2(x.price)}<div class="pct ${pctCls(x.pct)}" style="font-size:12px">${fmtPct(x.pct)}</div></div>
   <div class="num"><b class="${pctCls(x.pnlPct)}" style="font-size:14px">${x.pnlPct==null?"—":(x.pnlPct>0?"+":"")+x.pnlPct.toFixed(1)+"%"}</b><div class="label">成本 ${x.avg_cost!=null?fmt2(x.avg_cost):"—"}</div></div>
-  <div class="r lights">${lightChip(x.m&&x.m.chipL,"籌碼",x.stock_code)}${lightChip(x.m&&x.m.trendL,"趨勢",x.stock_code)}</div></div>`;
+  <div class="r lights">${lightChip(x.m&&x.m.chipL,"籌碼",x.stock_code)}${lightChip(x.m&&x.m.trendL,"趨勢",x.stock_code)}${tlDots(x.m&&x.m.three)}</div></div>`;
 }
 function renderHoldings(){
   renderTwHead();
@@ -1104,6 +1111,18 @@ function detailData(code){
   return {stock_code:code,name:(p&&p.name)||(M&&M.name)||(H&&H.name)||(q&&q.name)||"",price,prev,pct:price!=null&&prev?(price-prev)/prev*100:null,
     date:q&&q.price!=null?q.date:lc?lc.d:"",market:(M&&M.market)||(H||{}).market||"",mine:false};
 }
+function threeBox(m){
+  const t=m.three; if(!t) return ""; const h=m.hold;
+  const dot=v=>`<span class="tl"><i class="${v===true?"on":v==null?"na":""}"></i></span>`;
+  const shT=h&&h.n0?`${ymd(h.d0)}→${ymd(h.d)} 股東 ${nfmt(h.n0,0)}→${nfmt(h.n,0)} 人（${h.n-h.n0>0?"+":""}${nfmt(h.n-h.n0,0)}，${((h.n-h.n0)/h.n0*100).toFixed(2)}%）；400 張以上大戶持股 ${h.big0}%→${h.big}%`:h?`股東 ${nfmt(h.n,0)} 人（${ymd(h.d)}）；四週前資料補齊中`:"尚無集保資料";
+  const fbT=m.f20!=null?`近 20 個交易日外資${m.f20>=0?"買超":"賣超"} ${nfmt(Math.abs(m.f20),0)} 張`:"資料不足";
+  const rvT=m.rev&&m.rev.yoy!=null?`${m.rev.ym?m.rev.ym.slice(0,4)+"/"+m.rev.ym.slice(4)+" ":""}營收年增 ${m.rev.yoy>0?"+":""}${m.rev.yoy.toFixed(1)}%`:"ETF 或尚無營收資料";
+  return `<b style="display:block;margin-top:10px">三燈檢查　亮 ${t.n} 盞</b><table class="three">
+    <tr><td>${dot(t.sh)}股東少</td><td>${esc(shT)}</td></tr>
+    <tr><td>${dot(t.fb)}外資買</td><td>${esc(fbT)}</td></tr>
+    <tr><td>${dot(t.rv)}營收增</td><td>${esc(rvT)}</td></tr></table>
+    <div class="subline">橘燈＝條件成立；虛線＝資料不足。燈號只看方向不看幅度，接近零的數字幾天內就可能翻轉，請一併看右欄數字。</div>`;
+}
 function renderDetail(){
   const code=state.detailCode; if(!code) return; const x=detailData(code); const H=state.hist[code]; const m=metrics(code);
   const tw=twRows(); const twV=tw.reduce((s,r)=>s+(r.value||0),0); const share=x.mine&&twV&&x.value?x.value/twV*100:null;
@@ -1113,6 +1132,7 @@ function renderDetail(){
   const simple=m?`<b>燈號與判讀</b><div class="lightrow">${lightChip(m.chipL,"籌碼",code)}<span>${esc(m.chipL.why)}</span></div>
     <div class="lightrow">${lightChip(m.trendL,"趨勢",code)}<span>${esc(m.trendL.why)}</span></div>
     ${(()=>{ const ex=expertLines(m); return ex.length?`<b style="display:block;margin-top:10px">籌碼觀察</b><ul class="exp">${ex.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:""; })()}
+    ${threeBox(m)}
     <div class="subline">資料日 ${ymd(m.date)}。點燈號可看判斷規則。規則提醒，非投資建議。</div>`:`<b>燈號與判讀</b>${pend}`;
   /* 成本分析 */
   let cost="";
