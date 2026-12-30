@@ -1112,9 +1112,9 @@ function detailData(code){
     date:q&&q.price!=null?q.date:lc?lc.d:"",market:(M&&M.market)||(H||{}).market||"",mine:false};
 }
 function threeBox(m){
-  const t=m.three; if(!t) return ""; const h=m.hold;
+  const t=m.three; if(!t) return ""; const h=m.hold; const nfmt=(v)=>(v<0?"−":"")+Math.abs(Math.round(v)).toLocaleString("en-US");
   const dot=v=>`<span class="tl"><i class="${v===true?"on":v==null?"na":""}"></i></span>`;
-  const shT=h&&h.n0?`${ymd(h.d0)}→${ymd(h.d)} 股東 ${nfmt(h.n0,0)}→${nfmt(h.n,0)} 人（${h.n-h.n0>0?"+":""}${nfmt(h.n-h.n0,0)}，${((h.n-h.n0)/h.n0*100).toFixed(2)}%）；400 張以上大戶持股 ${h.big0}%→${h.big}%`:h?`股東 ${nfmt(h.n,0)} 人（${ymd(h.d)}）；四週前資料補齊中`:"尚無集保資料";
+  const shT=h&&h.n0?`${ymd(h.d0)}→${ymd(h.d)} 股東 ${nfmt(h.n0,0)}→${nfmt(h.n,0)} 人（${h.n-h.n0>0?"+":""}${nfmt(h.n-h.n0)}，${h.n-h.n0>0?"+":""}${((h.n-h.n0)/h.n0*100).toFixed(2)}%）；400 張以上大戶持股 ${h.big0}%→${h.big}%`:h?`股東 ${nfmt(h.n,0)} 人（${ymd(h.d)}）；四週前資料補齊中`:"尚無集保資料";
   const fbT=m.f20!=null?`近 20 個交易日外資${m.f20>=0?"買超":"賣超"} ${nfmt(Math.abs(m.f20),0)} 張`:"資料不足";
   const rvT=m.rev&&m.rev.yoy!=null?`${m.rev.ym?m.rev.ym.slice(0,4)+"/"+m.rev.ym.slice(4)+" ":""}營收年增 ${m.rev.yoy>0?"+":""}${m.rev.yoy.toFixed(1)}%`:"ETF 或尚無營收資料";
   return `<b style="display:block;margin-top:10px">三燈檢查　亮 ${t.n} 盞</b><table class="three">
